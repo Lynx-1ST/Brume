@@ -32,7 +32,7 @@ pub mod server_integrations;
 pub mod server_invites;
 pub mod server_roles;
 pub mod server_settings;
-pub use reading_preferences::ReadingPreferences;
+pub use reading_preferences::{ReadingPreferences, TextSizes};
 mod cache_preferences;
 pub use cache_preferences::*;
 pub mod badges;
@@ -778,6 +778,8 @@ pub struct RichActivity {
 	pub name: String,
 	pub details: Option<String>,
 	pub state: Option<String>,
+	/// `assets.large_text`: the artwork caption. Music players put the album here.
+	pub large_text: Option<String>,
 	pub image: Option<ActivityImage>,
 	pub small_image: Option<ActivityImage>,
 	/// Unix milliseconds, as supplied by the activity producer.
@@ -792,6 +794,7 @@ impl RichActivity {
 			&& valid_presence_text(&self.name)
 			&& self.details.as_deref().is_none_or(valid_presence_text)
 			&& self.state.as_deref().is_none_or(valid_presence_text)
+			&& self.large_text.as_deref().is_none_or(valid_presence_text)
 			&& self.image.as_ref().is_none_or(ActivityImage::valid)
 			&& self.small_image.as_ref().is_none_or(ActivityImage::valid)
 			&& self
@@ -805,6 +808,7 @@ impl RichActivity {
 		self.name.capacity()
 			+ self.details.as_ref().map_or(0, String::capacity)
 			+ self.state.as_ref().map_or(0, String::capacity)
+			+ self.large_text.as_ref().map_or(0, String::capacity)
 			+ self.image.as_ref().map_or(0, ActivityImage::heap_bytes)
 			+ self
 				.small_image
@@ -1036,6 +1040,7 @@ mod presence_tests {
 			name: "Synthetic".into(),
 			details: Some("Level 2".into()),
 			state: Some("In a party".into()),
+			large_text: None,
 			image: None,
 			small_image: None,
 			ends_at: None,

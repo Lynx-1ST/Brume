@@ -51,6 +51,8 @@ pub struct VoiceRosterRow<'a> {
 	pub entry: &'a RosterEntry,
 	/// Display name when the member is loaded.
 	pub name: Option<&'a str>,
+	/// Avatar hash of the resolved user, when the member is loaded and has one.
+	pub avatar: Option<&'a str>,
 	/// Mute and deafen flags as shown, including the own call's live state.
 	pub shown: Participant,
 	pub speaking: bool,
@@ -196,7 +198,7 @@ impl MessagingUi {
 		true
 	}
 
-	/// Effective screen-share audio level, independent of participant voice levels.
+	/// Effective audio level for all watched streams, independent of participant voice levels.
 	pub fn voice_stream_volume(&self) -> u16 {
 		if self.voice_stream_muted {
 			0
@@ -530,6 +532,7 @@ impl MessagingUi {
 			Some(VoiceRosterRow {
 				entry,
 				name: user.map(|_| name),
+				avatar: user.and_then(|user| user.avatar.as_deref()),
 				speaking: self.is_speaking(state, entry.channel, &shown),
 				shown,
 			})
@@ -660,7 +663,10 @@ impl MessagingUi {
 				.max(10.0);
 		let mut name_job = egui::text::LayoutJob::simple_singleline(
 			channel.name.clone(),
-			egui::FontId::new(15.0, design::medium_family(ui.ctx())),
+			egui::FontId::new(
+				15.0 * f32::from(self.text_sizes.channels) / 100.0,
+				design::medium_family(ui.ctx()),
+			),
 			text_color,
 		);
 		name_job.wrap.max_width = name_width;
@@ -971,6 +977,7 @@ impl MessagingUi {
 							} else {
 								colors.sidebar
 							};
+							let size = 14.0 * f32::from(self.text_sizes.members) / 100.0;
 							if let Some(user) = user {
 								// Keep voice participants' name colours visible between hovers.
 								crate::name_styles::in_row(true, || {
@@ -978,7 +985,7 @@ impl MessagingUi {
 										ui,
 										user,
 										name,
-										14.0,
+										size,
 										(name_color, role_colors, row_background),
 										egui::Sense::hover(),
 										trailing,
@@ -986,10 +993,12 @@ impl MessagingUi {
 								})
 								.on_hover_text(name);
 							} else {
+								let mut font = egui::TextStyle::Body.resolve(ui.style());
+								font.size *= f32::from(self.text_sizes.members) / 100.0;
 								let text = crate::role_names::galley(
 									ui,
 									name,
-									egui::TextStyle::Body.resolve(ui.style()),
+									font,
 									role_colors,
 									row_background,
 									name_color,
@@ -1567,7 +1576,11 @@ impl MessagingUi {
 				.iter()
 				.any(|tile| tile.focus() == *focus && self.tile_has_video(state, channel, tile))
 		});
+		let had_focus = focus.is_some();
 		let focus = focus.filter(|_| !ui.input(|input| input.key_pressed(egui::Key::Escape)));
+		if had_focus && focus.is_none() {
+			self.tile_focus_escape_frame = true;
+		}
 		self.voice_focus = focus;
 		// A live share turns the avatar-only DM stage into boxed tiles, as in Discord.
 		let video = tiles.iter().any(|tile| {
@@ -1593,13 +1606,22 @@ impl MessagingUi {
 				.iter()
 				.position(|tile| tile.focus() == focus)
 				.expect("validated focus");
-			// The enlarged tile keeps the stage; everyone else becomes a small strip below it,
-			// only when the pill-bar toggle asks for them.
+			// Keep other streams reachable while a stream is enlarged. The toggle adds the
+			// remaining participants to the strip.
 			// A short stage drops the strip instead of squeezing the enlarged tile.
-			let strip = if tiles.len() > 1
-				&& self.voice_focus_participants
-				&& area.height() >= MIN_STRIP + TILE_GAP + MIN_FOCUS
-			{
+			let show_participants = self.voice_focus_participants;
+			let strip_tiles = tiles
+				.iter()
+				.enumerate()
+				.filter(|(position, tile)| {
+					*position != index
+						&& (show_participants
+							|| (matches!(focus, StageFocus::Stream(_))
+								&& matches!(tile, Tile::Stream(_))))
+				})
+				.map(|(_, tile)| tile);
+			let strip_count = strip_tiles.clone().count();
+			let strip = if strip_count > 0 && area.height() >= MIN_STRIP + TILE_GAP + MIN_FOCUS {
 				(area.height() * 0.18).clamp(MIN_STRIP, 124.0)
 			} else {
 				0.0
@@ -1615,19 +1637,14 @@ impl MessagingUi {
 			if strip > 0.0 {
 				// Narrow stages show as many square-or-wider tiles as fit, never clipped ones.
 				let fits = ((area.width() + TILE_GAP) / (strip + TILE_GAP)).floor() as usize;
-				let shown = (tiles.len() - 1).min(fits.max(1));
+				let shown = strip_count.min(fits.max(1));
 				let width = ((area.width() - TILE_GAP * (shown as f32 - 1.0)) / shown as f32)
 					.min(strip * 16.0 / 9.0);
 				let size = egui::vec2(width, strip);
 				let row = size.x * shown as f32 + TILE_GAP * (shown as f32 - 1.0);
 				let mut x = area.center().x - row * 0.5;
 				let top = main.bottom() + TILE_GAP;
-				for (_, tile) in tiles
-					.iter()
-					.enumerate()
-					.filter(|(position, _)| *position != index)
-					.take(shown)
-				{
+				for tile in strip_tiles.take(shown) {
 					let rect = egui::Rect::from_min_size(egui::pos2(x, top), size);
 					x += size.x + TILE_GAP;
 					if let Some(focus) = self.tile(ui, state, channel, tile, rect, false, false) {
@@ -2230,6 +2247,14 @@ impl MessagingUi {
 			None => {}
 		}
 	}
+
+	pub(super) fn start_watching(&mut self, state: &mut State, user: Id) -> bool {
+		if state.watch_stream(user).is_none() {
+			return false;
+		}
+		self.voice_focus = Some(StageFocus::Stream(user));
+		true
+	}
 	pub(super) fn apply_ring_request(&mut self, state: &mut State, commands: &mut Vec<Command>) {
 		if let Some((channel, request, recipient, stop)) = self.ring_request.take()
 			&& let Some(command) = state.ring_recipient(channel, request, recipient, stop)
@@ -2681,8 +2706,9 @@ impl MessagingUi {
 			return Err(reason.into());
 		}
 		if let Some(call) = &state.voice.active {
-			// A failed call has nothing left to keep, so it is ended without asking.
-			let failed = call.phase == Phase::Failed;
+			// A failed call has nothing left to keep, so it is ended without asking, and so is
+			// any call when the owner turned the confirmation off.
+			let skip_dialog = call.phase == Phase::Failed || self.skip_call_switch_confirmation;
 			self.voice_switch = Some(CallSwitch {
 				from: (call.channel, call.request),
 				channel,
@@ -2692,9 +2718,7 @@ impl MessagingUi {
 				audio,
 				open: None,
 			});
-			if (failed || self.voice_skip_switch_confirmation)
-				&& let Some(command) = state.leave_call()
-			{
+			if skip_dialog && let Some(command) = state.leave_call() {
 				self.voice_switch
 					.as_mut()
 					.expect("pending switch")
@@ -3779,14 +3803,20 @@ impl MessagingUi {
 			&mut warn,
 		);
 		self.voice_disable_no_input_warning = !warn;
-		let mut confirm = !self.voice_skip_switch_confirmation;
-		design::switch(
+		design::card_divider(ui);
+		let mut confirm = !self.skip_call_switch_confirmation;
+		if design::switch(
 			ui,
-			"voice-switch-warning",
-			Some("voice-switch-warning-detail"),
+			"voice-voice-processing-controls-confirm-before-switching-calls",
+			Some(
+				"voice-voice-processing-controls-ask-before-leaving-your-current-call-to-join-another",
+			),
 			&mut confirm,
-		);
-		self.voice_skip_switch_confirmation = !confirm;
+		)
+		.changed()
+		{
+			self.skip_call_switch_confirmation = !confirm;
+		}
 	}
 
 	/// Whether the local mute/deafen controls may emit commands for the active call.
@@ -4259,7 +4289,7 @@ impl MessagingUi {
 					STAGE_TEXT
 				},
 				"Stream volume",
-				"Stream audio",
+				"Audio for watched streams",
 			);
 			egui::Popup::menu(&volume)
 				.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -6193,7 +6223,7 @@ mod tests {
 		state.gateway_connected = true;
 		let mut view = MessagingUi {
 			voice_available: true,
-			voice_skip_switch_confirmation: true,
+			skip_call_switch_confirmation: true,
 			..Default::default()
 		};
 		let mut commands = Vec::new();
@@ -6380,6 +6410,36 @@ mod tests {
 		);
 		assert_eq!((view.voice_muted, view.voice_deafened), (true, true));
 		assert!(commands.is_empty());
+
+		// With the confirmation turned off, the same request leaves at once and joins after the
+		// departure, through the path "Switch call" takes, without ever showing the dialog.
+		let joined = state
+			.voice
+			.active
+			.as_ref()
+			.map(|call| (call.channel, call.request));
+		assert_eq!(joined.map(|(channel, _)| channel), Some(Id(25)));
+		view.skip_call_switch_confirmation = true;
+		view.voice_switch_ready = false;
+		view.request_call(&mut state, origin.0, false, &mut commands);
+		assert!(matches!(
+			&commands[..],
+			[Command::Voice(client_core::voice::Command::Leave { .. })]
+		));
+		assert!(view.voice_switch.as_ref().unwrap().confirmed_at.is_some());
+		commands.clear();
+		let (channel, request) = joined.unwrap();
+		state.apply_voice(client_core::voice::Event::Departed { channel, request });
+		// The join still waits for local audio teardown, as after "Switch call".
+		view.show_call_switch(&ctx, &mut state, &mut commands);
+		assert!(commands.is_empty());
+		view.voice_switch_ready = true;
+		view.show_call_switch(&ctx, &mut state, &mut commands);
+		assert!(matches!(
+			&commands[..],
+			[Command::Voice(client_core::voice::Command::Join { channel, .. })] if *channel == origin.0
+		));
+		assert!(view.voice_switch.is_none());
 	}
 
 	#[test]
@@ -7596,6 +7656,72 @@ mod tests {
 			"A profile must dismiss the stream hover card"
 		);
 		assert!(messaging.stream_preview_request.is_none());
+	}
+
+	#[test]
+	fn watching_a_second_stream_draws_both_textures_in_the_grid() {
+		let mut state = test_support::voice_demo_state();
+		let channel = state.voice.active.as_ref().unwrap().channel;
+		let call = state.voice.active.as_mut().unwrap();
+		call.participants
+			.iter_mut()
+			.find(|p| p.user == Id(2))
+			.unwrap()
+			.streaming = true;
+		let mut messaging = MessagingUi::default();
+		assert!(messaging.start_watching(&mut state, Id(2)));
+		assert_eq!(messaging.voice_focus, Some(StageFocus::Stream(Id(2))));
+		messaging
+			.apply_extension_account_action(
+				&mut state,
+				extensions::AppAction::WatchStream {
+					user_id: "3".into(),
+				},
+				&mut Vec::new(),
+			)
+			.unwrap();
+		assert_eq!(messaging.voice_focus, Some(StageFocus::Stream(Id(3))));
+		messaging.voice_focus = None;
+
+		let ctx = egui::Context::default();
+		let textures = [Id(2), Id(3)].map(|streamer| {
+			ctx.load_texture(
+				format!("stream-{streamer}"),
+				egui::ColorImage::filled([16, 9], egui::Color32::WHITE),
+				egui::TextureOptions::LINEAR,
+			)
+		});
+		messaging.voice_stream_views = [Id(2), Id(3)]
+			.into_iter()
+			.zip(&textures)
+			.map(|(user, texture)| StreamView {
+				user,
+				texture: Some(egui::load::SizedTexture::from_handle(texture)),
+				status: "Watching the stream",
+				viewers: None,
+			})
+			.collect();
+		let entries = stage_participants(&state, channel);
+		let output = ctx.run_ui(
+			egui::RawInput {
+				screen_rect: Some(egui::Rect::from_min_size(
+					egui::Pos2::ZERO,
+					egui::vec2(900.0, 480.0),
+				)),
+				..Default::default()
+			},
+			|ui| messaging.participant_tiles(ui, &state, channel, &entries, false),
+		);
+		let painted = textures.each_ref().map(|texture| output.shapes.iter().any(|shape| {
+			matches!(&shape.shape, egui::Shape::Rect(rect) if rect.brush.as_ref().is_some_and(|brush| brush.fill_texture_id == texture.id()))
+		}));
+		output.drop_without_applying_deltas();
+		assert_eq!(painted, [true, true]);
+
+		messaging.watch_request = Some((Id(2), false));
+		messaging.apply_watch_request(&mut state);
+		assert!(messaging.watching(&state, channel, Id(3)));
+		assert!(!messaging.watching(&state, channel, Id(2)));
 	}
 
 	#[test]

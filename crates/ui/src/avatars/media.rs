@@ -568,7 +568,7 @@ impl MediaLibrary {
 			Pixels::Still(still) => (Some(still.clone()), None),
 			Pixels::Playing { still, animation } => {
 				if playing {
-					let (tex, delay) = animation.advance(ctx, paint_only);
+					let (tex, delay) = animation.advance(ctx, paint_only, true);
 					(Some(tex.unwrap_or_else(|| still.clone())), delay)
 				} else {
 					(Some(still.clone()), None)

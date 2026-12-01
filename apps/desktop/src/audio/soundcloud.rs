@@ -1,6 +1,6 @@
 //! SoundCloud track playback through the service's public web API (unofficial). A Discord embed
 //! names the track in its hosted player's address; the track's stream is AAC in fragmented MP4,
-//! delivered as HLS segments. Requests identify Serein and carry no cookie, account or Discord
+//! delivered as HLS segments. Requests identify Brume and carry no cookie, account or Discord
 //! identity; every response is bounded and nothing is written to disk.
 use super::*;
 use crate::audio::streaming::Feed;
@@ -23,7 +23,7 @@ const UNSUPPORTED: &str = "This SoundCloud track cannot be played here";
 const CANCELLED: &str = "Cancelled";
 const TOO_LONG: &str = "SoundCloud preview limit: 2 hours";
 const HOME: &str = "https://soundcloud.com/";
-const USER_AGENT: &str = concat!("Serein/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("Brume/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_TRACK: f64 = MAX_TRACK_SECONDS as f64;
 const MAX_PAGE: usize = 1024 * 1024;

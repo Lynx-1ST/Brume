@@ -122,6 +122,19 @@ pub(crate) fn name_spans(text: &str) -> Vec<(std::ops::Range<usize>, usize)> {
 		.collect()
 }
 
+/// [`name_spans`] when the emoji raster service is installed on `ctx`, excluding failed cells.
+pub(crate) fn name_spans_in(ctx: &Context, text: &str) -> Vec<(std::ops::Range<usize>, usize)> {
+	if text.is_ascii() {
+		return Vec::new();
+	}
+	let Some(service) = raster::service(ctx) else {
+		return Vec::new();
+	};
+	let mut spans = name_spans(text);
+	spans.retain(|(_, cell)| !service.failed(*cell));
+	spans
+}
+
 /// A name's blank slot glyph, as laid out by [`inline_format`]: its line height is shorter than
 /// its font's height while ordinary spaces' is not.
 fn is_slot(glyph: &egui::epaint::text::Glyph) -> bool {
@@ -132,7 +145,6 @@ fn is_slot(glyph: &egui::epaint::text::Glyph) -> bool {
 /// elided by truncation is simply absent from the galley, so no emoji is drawn past the cut.
 pub(crate) fn paint_name_slots(
 	ui: &egui::Ui,
-	atlas: egui::load::SizedTexture,
 	galley: &egui::Galley,
 	pos: egui::Pos2,
 	text: &str,
@@ -148,10 +160,12 @@ pub(crate) fn paint_name_slots(
 			let center = pos
 				+ placed.pos.to_vec2()
 				+ egui::vec2(glyph.pos.x + glyph.advance_width * 0.5, placed.size.y * 0.5);
-			image_cell(atlas, &text[range.clone()], *cell, size).paint_at(
-				ui,
-				egui::Rect::from_center_size(center, egui::Vec2::splat(size)),
-			);
+			if let Some(image) = image_cell(ui.ctx(), &text[range.clone()], *cell, size) {
+				image.paint_at(
+					ui,
+					egui::Rect::from_center_size(center, egui::Vec2::splat(size)),
+				);
+			}
 		}
 	}
 }
@@ -204,7 +218,10 @@ pub(crate) fn presentation(text: &str) -> std::borrow::Cow<'_, str> {
 /// the same size). `None` when `text` is not a bundled emoji, the service is not installed or
 /// its artwork failed, so callers show the text instead.
 pub(crate) fn image(ctx: &Context, text: &str, size: f32) -> Option<Image<'static>> {
-	let cell = lookup(text)?;
+	image_cell(ctx, text, lookup(text)?, size)
+}
+
+fn image_cell(ctx: &Context, text: &str, cell: usize, size: f32) -> Option<Image<'static>> {
 	let service = raster::service(ctx)?;
 	let image = match service.paint(ctx, (cell, raster::edge(ctx, size))) {
 		raster::Lookup::Ready(texture, uv) => Image::new(egui::load::SizedTexture::new(

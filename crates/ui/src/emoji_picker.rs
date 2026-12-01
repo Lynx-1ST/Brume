@@ -3022,7 +3022,7 @@ mod tests {
 			Some("party")
 		);
 		let ctx = egui::Context::default();
-		crate::emoji::install(&ctx).unwrap();
+		crate::emoji::install_for_tests(&ctx);
 		let mut state = test_support::demo_state();
 		let channel = state.selected.unwrap();
 		let titled = model::Gif {

@@ -55,25 +55,20 @@ pub(crate) fn label(
 ) -> egui::Response {
 	let width = ui.available_width();
 	// Twemoji art replaces the font's monochrome emoji (flags show as boxed letters), as in chat.
-	let atlas = if text.is_ascii() {
-		None
-	} else {
-		crate::emoji::atlas(ui.ctx())
-	};
-	let spans = atlas.map_or_else(Vec::new, |_| crate::emoji::name_spans(text));
+	let spans = crate::emoji::name_spans_in(ui.ctx(), text);
 	let Some(style) = style else {
 		let size = ui.fonts_mut(|fonts| fonts.row_height(&font));
 		let galley = crate::role_names::galley_with_emoji(
 			ui, text, font, colors, background, fallback, width, &spans,
 		);
-		let (Some(atlas), false) = (atlas, spans.is_empty()) else {
+		if spans.is_empty() {
 			return ui.add(
 				egui::Label::new(galley)
 					.truncate()
 					.selectable(false)
 					.sense(sense),
 			);
-		};
+		}
 		// `Label::ui` with the emoji painted over their slots.
 		let interactive = sense != egui::Sense::hover();
 		let (pos, galley, mut response) = egui::Label::new(galley)
@@ -100,7 +95,7 @@ pub(crate) fn label(
 			ui.painter().add(
 				egui::epaint::TextShape::new(pos, galley.clone(), color).with_underline(underline),
 			);
-			crate::emoji::paint_name_slots(ui, atlas, &galley, pos, text, &spans, size);
+			crate::emoji::paint_name_slots(ui, &galley, pos, text, &spans, size);
 		}
 		return response;
 	};
@@ -144,8 +139,8 @@ pub(crate) fn label(
 		paint_backdrop(ui, backdrop, style, &galley, pos);
 	}
 	ui.painter().galley(pos, galley.clone(), fallback);
-	if let (Some(atlas), false) = (atlas, spans.is_empty()) {
-		crate::emoji::paint_name_slots(ui, atlas, &galley, pos, text, &spans, size);
+	if !spans.is_empty() {
+		crate::emoji::paint_name_slots(ui, &galley, pos, text, &spans, size);
 	}
 	response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
 	if galley.elided {

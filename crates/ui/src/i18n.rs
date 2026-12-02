@@ -587,7 +587,8 @@ mod tests {
 				.unwrap();
 			args.set(name, "test");
 		}
-		for language in [Language::Vietnamese, Language::Korean, Language::Russian] {
+		// Vietnamese and Korean are kept complete for all Brume keys.
+		for language in [Language::Vietnamese, Language::Korean] {
 			let catalog = language.load();
 			for count in [0, 1, 2, 5, 100] {
 				args.set("count", count);

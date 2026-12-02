@@ -7712,9 +7712,13 @@ mod tests {
 			},
 			|ui| messaging.participant_tiles(ui, &state, channel, &entries, false),
 		);
-		let painted = textures.each_ref().map(|texture| output.shapes.iter().any(|shape| {
-			matches!(&shape.shape, egui::Shape::Rect(rect) if rect.brush.as_ref().is_some_and(|brush| brush.fill_texture_id == texture.id()))
-		}));
+		let painted = textures.each_ref().map(|texture| {
+			output.shapes.iter().any(|shape| match &shape.shape {
+				egui::Shape::Mesh(mesh) => mesh.texture_id == texture.id(),
+				egui::Shape::Rect(rect) => rect.fill_texture_id() == texture.id(),
+				_ => false,
+			})
+		});
 		output.drop_without_applying_deltas();
 		assert_eq!(painted, [true, true]);
 

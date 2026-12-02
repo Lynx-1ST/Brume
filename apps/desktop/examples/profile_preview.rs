@@ -271,12 +271,6 @@ impl eframe::App for Preview {
 	}
 }
 
-/// The desktop binary owns `--demo-loading`. This example includes the same
-/// server-settings fixture, which asks the crate root whether loads stay pending.
-fn demo_loading() -> bool {
-	std::env::args().any(|arg| arg == "--demo-loading" || arg == "--demo-loading=partial")
-}
-
 /// Two synthetic roles on the demo conversation. Author 1 has both, so the higher
 /// dark red role colors that name. Author 2 has only the pink role.
 fn prime_name_colors(state: &mut client_core::State) {
@@ -404,6 +398,7 @@ fn prime_activities(state: &mut client_core::State, proxy_artwork: bool) {
 			name: name.into(),
 			details: details.map(Into::into),
 			state: state.map(Into::into),
+			large_text: None,
 			image: None,
 			small_image: None,
 			ends_at: None,
@@ -839,7 +834,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	let args: Vec<_> = std::env::args().skip(1).collect();
 	let value = |prefix: &str| args.iter().find_map(|arg| arg.strip_prefix(prefix));
 	if !args.iter().any(|arg| arg == "--demo") {
-		return Err("Usage: profile_preview --demo [--output=PATH.png | --smoke | --interactive] [--page=stickers|slash-commands|slash-command-search|slash-command-options|profile|markdown|embeds|channel-links|channel-link-replies|profile-card|collectibles|member-tags|dm-tags|account|appearance|storage|updates|general|chat|language|notifications|keybinds|extensions|server|server-engagement|server-safety|server-emoji|server-stickers|server-members|server-roles|server-invites|server-integrations|server-audit-log] [--command=help|weather] [--themes] [--extension=ID] [--thumbnail] [--proxy-artwork] [--width=1120] [--height=760] [--scroll=PIXELS] [--toolbar-hover=normal|shift] [--close-settings] [--name-colors] [--voice-roles] [--keybinds-custom] [--light] [--toasts] [--compact] [--transparency=0..100]".into());
+		return Err("Usage: profile_preview --demo [--output=PATH.png | --smoke | --interactive] [--page=stickers|slash-commands|slash-command-search|slash-command-options|profile|markdown|embeds|channel-links|channel-link-replies|profile-card|collectibles|member-tags|dm-tags|account|appearance|storage|updates|general|chat|language|notifications|keybinds|extensions|server|server-engagement|server-safety|server-emoji|server-stickers|server-members|server-roles|server-invites|server-integrations|server-audit-log] [--command=help|weather] [--themes] [--extension=ID] [--thumbnail] [--proxy-artwork] [--width=1120] [--height=760] [--scroll=PIXELS] [--toolbar-hover=normal|shift] [--close-settings] [--name-colors] [--voice-roles] [--keybinds-custom] [--keybinds-side] [--light] [--toasts] [--compact] [--transparency=0..100]".into());
 	}
 	let smoke = args.iter().any(|arg| arg == "--smoke");
 	let interactive = args.iter().any(|arg| arg == "--interactive");
@@ -922,6 +917,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	let name_colors = args.iter().any(|arg| arg == "--name-colors");
 	// --voice-roles shows the offline voice fixture with colored roles on its participants.
 	let voice_roles = args.iter().any(|arg| arg == "--voice-roles");
+	// --voice-ptt shows the same fixture holding push-to-talk, so the local speaking ring
+	// the desktop poll derives renders offline. Synthetic state; no transport or device.
+	let voice_ptt = args.iter().any(|arg| arg == "--voice-ptt");
 	// `--click=X,Y` presses the primary button there; `--manage-roles` makes you the owner.
 	let click = value("--click=")
 		.map(|at| {
@@ -933,6 +931,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	let close_settings = toolbar_hover.is_some()
 		|| name_colors
 		|| voice_roles
+		|| voice_ptt
 		|| args.iter().any(|arg| arg == "--close-settings");
 	let forum_tags: Vec<_> = value("--tags=")
 		.map(|list| {
@@ -1008,7 +1007,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 			if toolbar_hover.is_some() || close_settings {
 				state = test_support::chat_demo_state();
 			}
-			if voice_roles {
+			if voice_roles || voice_ptt {
 				state = test_support::voice_demo_state();
 				prime_voice_roles(&mut state);
 			}
@@ -1202,6 +1201,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 			messaging.startup_available = platform::startup::available();
 			messaging.startup_enabled = args.iter().any(|arg| arg == "--startup-enabled");
 			messaging.startup_minimized = args.iter().any(|arg| arg == "--startup-minimized");
+			if voice_ptt {
+				messaging.voice_push_to_talk = true;
+				messaging.voice_ptt_active = true;
+				// Mirror the desktop poll's push-to-talk presentation so the fixture lights
+				// the local ring only while an eligible transmission is open. The derivation
+				// itself is verified offline by the desktop voice poll test.
+				if let Some(call) = &state.voice.active
+					&& matches!(
+						call.phase,
+						client_core::voice::Phase::Connected | client_core::voice::Phase::Waiting
+					) && !call.muted
+					&& !call.deafened
+					&& !call.server_muted
+					&& !call.server_deafened
+					&& state.can_speak(call.channel)
+					&& let Some(own) = state.user.as_ref()
+				{
+					messaging.voice_speaking.push(own.id);
+				}
+			}
 			if page == "friends" {
 				messaging.preview_friends_tab(&friends_tab);
 			} else if page == "forum" {
@@ -1470,6 +1489,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 							chord: model::KeyChord::new("F8", 0),
 						},
 					];
+				}
+				if page == "keybinds" && args.iter().any(|arg| arg == "--keybinds-side") {
+					// Synthetic binding; no saved preference is read.
+					messaging.keybinds.push_to_talk = model::KeyChord::new("ControlRight", 0);
 				}
 				if page == "storage" {
 					// Synthetic measurements; the demo image worker keeps no disk cache.

@@ -165,11 +165,11 @@ impl State {
 	pub(crate) fn prune_resident(&mut self) {
 		let mut entries = std::mem::take(&mut self.resident.entries);
 		entries.retain(|entry| {
-			self.archived_thread != Some(entry.identity.id)
-				&& self.can_read_history(entry.identity.id)
-				&& self.channel(entry.identity.id).is_some_and(|channel| {
+			let id = entry.identity.id;
+			self.archived_thread != Some(id)
+				&& self.channel(id).is_some_and(|channel| {
 					channel.supports_text() && Identity::from(channel) == entry.identity
-				})
+				}) && self.can_read_history(id)
 		});
 		self.resident.entries = entries;
 	}
@@ -268,19 +268,19 @@ impl State {
 		let previous = self
 			.selected
 			.and_then(|id| self.channel(id))
-			.map(|entry| (Identity::from(entry), entry.supports_text()));
-		let eligible = previous.is_some_and(|(identity, supports_text)| {
-			supports_text
-				&& self.search_target.is_none()
-				&& !self.history_targeted
-				&& self.archived_thread != Some(identity.id)
-				&& self.freshness == Freshness::Fresh
-				&& self.can_read_history(identity.id)
-				&& self.timeline.row_count() != 0
-		});
+			.filter(|entry| {
+				self.search_target.is_none()
+					&& !self.history_targeted
+					&& self.archived_thread != Some(entry.id)
+					&& self.freshness == Freshness::Fresh
+					&& entry.supports_text()
+					&& self.can_read_history(entry.id)
+					&& self.timeline.row_count() != 0
+			})
+			.map(Identity::from);
 		let mut timeline = std::mem::take(&mut self.timeline);
 		timeline.cancel_page();
-		if let Some((identity, _)) = previous.filter(|_| eligible) {
+		if let Some(identity) = previous {
 			if identity.id == channel {
 				self.timeline = timeline;
 			} else {

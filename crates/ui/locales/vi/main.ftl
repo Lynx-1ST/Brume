@@ -57,6 +57,7 @@ general-custom-title-bar = Thanh tiêu đề tùy chỉnh
 general-custom-title-bar-description = Dùng thanh tiêu đề của Brume thay cho thanh tiêu đề hệ thống.
 general-hide-title-bar = Ẩn thanh tiêu đề Brume
 general-hide-title-bar-description = Dùng thanh tiêu đề hệ thống.
+general-hide-title-bar-driver-required = Bắt buộc trên Windows với Intel OpenGL để nội dung cửa sổ khớp với khung cửa sổ.
 general-keep-menu-bar = Giữ Brume trong thanh menu
 general-keep-system-tray = Giữ Brume trong khay hệ thống
 general-menu-bar-description = Đóng cửa sổ để ẩn vào thanh menu. Chọn Thoát để đóng ứng dụng.
@@ -95,6 +96,10 @@ your-account = Tài khoản của bạn
 reconnecting = Đang kết nối lại…
 hide-chat = Ẩn trò chuyện
 show-chat = Hiện trò chuyện
+settings-text-sizes = Cỡ chữ
+settings-text-size-chat = Tin nhắn trò chuyện
+settings-text-size-channels = Danh sách kênh
+settings-text-size-members = Danh sách thành viên
 
 voice-viewer-names-count = { $count } người xem
 voice-viewer-names-watching = Đang xem: { $names }
@@ -931,6 +936,8 @@ emoji-picker-search-emoji = Tìm biểu tượng cảm xúc hoàn hảo
 # Context: popup
 emoji-picker-search-emoji-label = Tìm kiếm biểu tượng cảm xúc theo tên
 # Context: popup
+emoji-picker-search-favorites = Tìm kiếm mục yêu thích
+emoji-picker-search-favorites-label = Tìm kiếm ảnh GIF yêu thích
 emoji-picker-search-gifs-label = Tìm kiếm ảnh GIF trên KLIPY
 # Context: popup
 emoji-picker-search-klipy = Tìm trên KLIPY
@@ -968,6 +975,12 @@ extensions-ui-card-body-enabled = Đã bật
 extensions-ui-card-body-finish-removing-this-extension-and-its-local-data = Hoàn tất việc xóa tiện ích mở rộng này và dữ liệu cục bộ của nó.
 # Context: card_body
 extensions-ui-card-body-open-tool = Mở công cụ
+# Context: card_body
+extensions-ui-card-body-ungrouped = Hiện các mục không theo nhóm
+# Context: card_body
+extensions-ui-card-body-ungrouped-hint = Đặt các mục của trình cắm trực tiếp trong menu, thanh công cụ tin nhắn và thanh soạn thảo, thay vì nhóm theo tên trong Tiện ích mở rộng hoặc Công cụ.
+# Context: settings
+extensions-ui-plugin-bar-left = Đặt nút soạn thảo của trình cắm bên trái
 # Context: card_body
 extensions-ui-card-body-plugin = Plugin
 # Context: card_body
@@ -1639,6 +1652,7 @@ keybinds-custom-section-add-extra-shortcuts-for-any-action-each-key-or-mouse-but
 keybinds-custom-section-custom-bindings = Phím tắt tùy chỉnh
 # Context: row
 keybinds-row-global = TOÀN HỆ THỐNG
+keybinds-side-modifier-needs-global = Bật phím tắt toàn hệ thống để dùng phím này.
 # Context: row
 keybinds-row-reset = Đặt lại
 # Context: show_voice
@@ -2161,8 +2175,6 @@ profile-edit-show-you-have-unsaved-changes = Bạn có những thay đổi chưa
 profiles-activity-card-activity-options = Tùy chọn hoạt động
 # Context: activity_card
 profiles-activity-card-copy-activity = Sao chép hoạt động
-# Context: activity_card
-profiles-activity-card-listening-to-spotify = Đang nghe Spotify
 # Context: activity_row
 profiles-activity-row-show = Hiển thị
 # Context: activity_verb
@@ -2303,11 +2315,11 @@ reading-chat-reading-settings-hide-standalone-links-when-their-image-or-gif-prev
 # Context: chat_reading_settings
 reading-chat-reading-settings-hide-blocked-messages = Ẩn tin nhắn của người dùng bị chặn
 # Context: chat_reading_settings
-reading-chat-reading-settings-hide-blocked-messages-description = Ẩn tin nhắn của người đã chặn khỏi cuộc trò chuyện trên thiết bị này. Tin nhắn vẫn được giữ trên Discord và trạng thái đã đọc/chưa đọc không thay đổi.
+reading-chat-reading-settings-hide-blocked-messages-description = Theo mặc định, tin nhắn của người dùng bị chặn được thu gọn thành một hàng "Tin nhắn bị chặn". Bật tùy chọn này để xóa hẳn các hàng đó trên thiết bị này. Tin nhắn vẫn ở trên Discord và trạng thái chưa đọc/đã đọc không thay đổi.
 # Context: chat_reading_settings
 reading-chat-reading-settings-hide-ignored-messages = Đồng thời ẩn tin nhắn của người dùng bị bỏ qua
 # Context: chat_reading_settings
-reading-chat-reading-settings-hide-ignored-messages-description = Ẩn cả tin nhắn của người đã bỏ qua trên thiết bị này. Tin nhắn không bị ẩn khi chưa xác định được trạng thái quan hệ.
+reading-chat-reading-settings-hide-ignored-messages-description = Xóa hẳn cả tin nhắn của người dùng bị bỏ qua thay vì thu gọn thành hàng "Tin nhắn bị bỏ qua". Trạng thái mối quan hệ không xác định không bao giờ ẩn hoặc thu gọn tin nhắn.
 # Context: chat_reading_settings
 reading-chat-reading-settings-links = Liên kết
 # Context: chat_reading_settings
@@ -3141,6 +3153,7 @@ server-menu-header-reconnect-to-manage-this-server = Kết nối lại để qu�
 server-menu-header-server-menu = Trình đơn máy chủ
 # Context: leave_item
 server-menu-leave-item-leave-server = Rời khỏi máy chủ
+server-menu-copy-id-item-copy-server-id = Sao chép ID máy chủ
 # Context: read_item
 server-menu-read-item-mark-as-read = Đánh dấu là đã đọc
 # Context: all_read_item
@@ -3220,6 +3233,7 @@ server-roles-list-default-permissions-everyone-applies-to-all-server-members = Q
     @everyone · áp dụng cho tất cả thành viên máy chủ
 # Context: list
 server-roles-list-delete-role = Xóa vai trò
+server-roles-list-copy-role-id = Sao chép ID vai trò
 # Context: list
 server-roles-list-edit-role = Chỉnh sửa vai trò
 # Context: list
@@ -4453,6 +4467,10 @@ voice-voice-processing-controls-open-microphone-mute-and-push-to-talk-still-appl
 # Context: voice_processing_controls
 voice-voice-processing-controls-push-to-talk = Nhấn để nói
 # Context: voice_processing_controls
+voice-voice-processing-controls-confirm-before-switching-calls = Xác nhận trước khi chuyển cuộc gọi
+# Context: voice_processing_controls
+voice-voice-processing-controls-ask-before-leaving-your-current-call-to-join-another = Hỏi trước khi rời cuộc gọi hiện tại để tham gia cuộc gọi khác.
+# Context: voice_processing_controls
 voice-voice-processing-controls-reduce-speaker-audio-picked-up-by-your-microphone = Giảm âm thanh từ loa bị lọt vào micrô.
 # Context: voice_processing_controls
 voice-voice-processing-controls-removes-keyboard-fan-and-room-noise-from-your-microphone = Ẩn tiếng ồn bàn phím, tiếng quạt và tiếng ồn trong phòng khỏi micrô của bạn.
@@ -5024,6 +5042,11 @@ text-menu-cut = Cắt
 text-menu-copy = Sao chép
 text-menu-paste = Dán
 text-menu-select-all = Chọn tất cả
+spelling-no-suggestions = Không có gợi ý chính tả
+spelling-add-to-dictionary = Thêm vào từ điển
+spelling-check-spelling = Kiểm tra chính tả
+spelling-languages = Ngôn ngữ
+spelling-unavailable = Không khả dụng (bỏ chọn rồi chọn lại để thử lại)
 # Context: media_box
 forum-composer-attached-files = { $count ->
     [one] { $count } tệp đính kèm
@@ -6180,3 +6203,22 @@ group-add-title = Thêm bạn bè vào nhóm DM
 group-add-subtitle = Chọn bạn bè để thêm vào nhóm này.
 group-add-full = Nhóm này đã đạt giới hạn 10 người.
 group-add-confirm = Thêm bạn
+server-privacy-title = Cài đặt quyền riêng tư
+server-privacy-dms = Tin nhắn trực tiếp
+server-privacy-dms-detail = Cho phép các thành viên khác trong máy chủ này nhắn tin trực tiếp
+server-privacy-requests = Yêu cầu tin nhắn
+server-privacy-requests-detail = Lọc tin nhắn từ những thành viên máy chủ mà bạn có thể không quen.
+server-privacy-activity = Chia sẻ hoạt động của tôi
+server-privacy-activity-detail = Chia sẻ thông tin hoạt động từ trò chơi và ứng dụng được kết nối mà tôi dùng, bao gồm thời điểm và cách tôi tương tác.
+server-privacy-joining = Tham gia hoạt động
+server-privacy-joining-detail = Cho phép người dùng tham gia hoạt động của bạn trong máy chủ này.
+server-privacy-done = Xong
+
+# Context: folded_messages
+timeline-folded-blocked-messages = { $count } tin nhắn bị chặn
+# Context: folded_messages
+timeline-folded-ignored-messages = { $count } tin nhắn bị bỏ qua
+# Context: folded_messages
+timeline-folded-messages-show = Hiện tin nhắn
+# Context: folded_messages
+timeline-folded-messages-hide = Ẩn tin nhắn

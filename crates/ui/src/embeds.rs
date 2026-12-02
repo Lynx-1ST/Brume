@@ -1404,6 +1404,7 @@ mod tests {
 					&state,
 					crate::design::MessageCardSurface::Conversation,
 					true,
+					false,
 				);
 			},
 		);
@@ -1545,6 +1546,7 @@ mod tests {
 					&mut crate::profiles::ProfileSession::default(),
 					&client_core::State::default(),
 					crate::design::MessageCardSurface::Conversation,
+					false,
 					false,
 				);
 			})

@@ -271,12 +271,6 @@ impl eframe::App for Preview {
 	}
 }
 
-/// The desktop binary owns `--demo-loading`. This example includes the same
-/// server-settings fixture, which asks the crate root whether loads stay pending.
-fn demo_loading() -> bool {
-	std::env::args().any(|arg| arg == "--demo-loading" || arg == "--demo-loading=partial")
-}
-
 /// Two synthetic roles on the demo conversation. Author 1 has both, so the higher
 /// dark red role colors that name. Author 2 has only the pink role.
 fn prime_name_colors(state: &mut client_core::State) {

@@ -2577,6 +2577,7 @@ mod tests {
 			status: None,
 			custom_status: None,
 			activities: vec![],
+			status_emoji: None,
 			clients: Default::default(),
 		};
 		let nicknamed = Id(30101);
@@ -2671,6 +2672,7 @@ mod tests {
 				status: None,
 				custom_status: None,
 				activities: vec![],
+				status_emoji: None,
 				clients: Default::default(),
 			}))],
 		});

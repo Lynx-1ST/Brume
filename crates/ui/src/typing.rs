@@ -396,6 +396,7 @@ mod tests {
 			status: None,
 			custom_status: None,
 			activities: Vec::new(),
+			status_emoji: None,
 			clients: Default::default(),
 		};
 		state.members = Some(MemberList {

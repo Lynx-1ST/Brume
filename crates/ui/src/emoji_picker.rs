@@ -1455,9 +1455,10 @@ impl Picker {
 											if self.focus && clicking {
 												ui.ctx().request_repaint();
 											} else if self.focus
-												&& !ui.is_sizing_pass() && ui.ctx().memory(
-												|memory| memory.allows_interaction(ui.layer_id()),
-											) {
+												&& !ui.is_sizing_pass()
+												&& ui.ctx().memory(|memory| {
+													memory.allows_interaction(ui.layer_id())
+												}) {
 												ui.memory_mut(|memory| {
 													memory.request_focus(search_id)
 												});
@@ -1514,8 +1515,8 @@ impl Picker {
 											.button(crate::i18n::translate(
 												"emoji-picker-popup-retry-sticker-packs",
 											))
-											.clicked() && let Some(command) =
-											state.request_sticker_packs()
+											.clicked()
+											&& let Some(command) = state.request_sticker_packs()
 										{
 											commands.push(command);
 										}
@@ -1597,8 +1598,8 @@ impl Picker {
 															);
 														if ui.is_rect_visible(tab) {
 															if active
-																|| response.hovered() || response
-																.has_focus()
+																|| response.hovered()
+																|| response.has_focus()
 															{
 																ui.painter().rect_filled(
 																	tab,
@@ -1720,6 +1721,7 @@ impl Picker {
 														)
 													})
 													.inner;
+												crate::emoji::copy_markup_menu(&response, &text);
 												let response = if enabled {
 													response
 												} else {
@@ -1774,7 +1776,8 @@ impl Picker {
 									ui.add_space(6.0);
 									let columns = ((ui.available_width() - 12.0) / CELL)
 										.floor()
-										.clamp(1.0, 12.0) as usize;
+										.clamp(1.0, 12.0)
+										as usize;
 									self.custom.update(state, self.server, &self.query);
 									let custom = &self.custom;
 									let unicode = if searching || self.server.is_none() {
@@ -1911,6 +1914,9 @@ impl Picker {
 																	},
 																)
 																.inner;
+															crate::emoji::copy_markup_menu(
+																&response, &text,
+															);
 															let response = if !enabled {
 																response.on_hover_text(
 																	unavailable.unwrap_or_else(
@@ -1968,7 +1974,8 @@ impl Picker {
 									};
 									let landing = (velocity != 0.0).then(|| {
 										let row = ((offset + velocity * FLING_DECAY).max(0.0)
-											/ CELL) as usize;
+											/ CELL)
+											as usize;
 										row..row + screen
 									});
 									for row in ahead.chain(landing.into_iter().flatten()) {
@@ -2588,6 +2595,10 @@ fn gif_home(
 		.show(ui, |ui| {
 			let width = ui.available_width();
 			let column = (width - TILE_GAP) / 2.0;
+			// Prefetch artwork one row ahead of the viewport so scrolling stays smooth.
+			let load_rect = ui
+				.clip_rect()
+				.expand2(egui::vec2(0.0, TILE_HEIGHT + TILE_GAP));
 			let (area, _) = ui.allocate_exact_size(egui::vec2(width, total), egui::Sense::hover());
 			let cell = |index: usize| {
 				let (col, row) = (index % 2, index / 2);
@@ -2627,12 +2638,17 @@ fn gif_home(
 			}
 			for (index, category) in categories.iter().enumerate() {
 				let rect = cell(index + 2);
-				// Only visible tiles fetch artwork; the rest stay flat until scrolled into view.
-				let art = category
-					.preview
-					.as_deref()
-					.filter(|_| ui.is_rect_visible(rect))
-					.and_then(|preview| avatars.preview_texture(ui.ctx(), preview, demo));
+				// Overscan tiles warm their artwork without advancing playback.
+				let art = category.preview.as_deref().and_then(|preview| {
+					if !rect.intersects(load_rect) {
+						None
+					} else if ui.is_rect_visible(rect) {
+						avatars.preview_texture(ui.ctx(), preview, demo)
+					} else {
+						avatars.warm_preview(preview, demo);
+						None
+					}
+				});
 				if tile(ui, rect, &category.name, None, art, index + 2, colors).clicked() {
 					chosen = Some(GifSection::Category(category.name.clone()));
 				}
@@ -2705,6 +2721,8 @@ fn gif_grid(
 		.show(ui, |ui| {
 			let width = ui.available_width();
 			let column = (width - TILE_GAP) / 2.0;
+			// Prefetch artwork one row ahead of the viewport so scrolling stays smooth.
+			let load_rect = ui.clip_rect().expand2(egui::vec2(0.0, 320.0));
 			let mut heights = [0.0f32; 2];
 			let mut placed = Vec::with_capacity(gifs.len());
 			for gif in gifs {
@@ -2724,7 +2742,12 @@ fn gif_grid(
 					),
 					egui::vec2(column, height),
 				);
+				if !rect.intersects(load_rect) {
+					continue;
+				}
+				// Overscan tiles load ahead without playing until they scroll into view.
 				if !ui.is_rect_visible(rect) {
+					avatars.warm_gif(ui.ctx(), gif, demo);
 					continue;
 				}
 				let id = ui.scope_id().with(("gif", &gif.url));
@@ -4142,6 +4165,7 @@ mod tests {
 			}],
 			channels: vec![model::Channel {
 				user_limit: None,
+				bitrate: None,
 				slowmode: 0,
 				id: Id(2),
 				guild: None,

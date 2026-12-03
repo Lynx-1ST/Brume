@@ -580,6 +580,7 @@ mod tests {
 			}],
 			channels: vec![Channel {
 				user_limit: None,
+				bitrate: None,
 				slowmode: 0,
 				id: Id(1),
 				guild: Some(Id(10)),
@@ -1079,7 +1080,8 @@ mod tests {
 						_ => None,
 					})
 					.map(Member::bytes)
-					.sum::<usize>() <= 128 * 1024
+					.sum::<usize>()
+					<= 128 * 1024
 			);
 		}
 		{
@@ -1518,7 +1520,8 @@ mod tests {
 					.direct_presences
 					.iter()
 					.map(MemberPresence::heap_bytes)
-					.sum::<usize>() + state.direct_presences.capacity() * size_of::<MemberPresence>()
+					.sum::<usize>()
+					+ state.direct_presences.capacity() * size_of::<MemberPresence>()
 					<= MAX_DIRECT_PRESENCE_BYTES
 			);
 			assert!(state.presence_for(Id(2)).is_none());

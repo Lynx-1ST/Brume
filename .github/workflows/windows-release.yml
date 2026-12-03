@@ -108,9 +108,10 @@ jobs:
           "tag=v$version" >> $env:GITHUB_OUTPUT
           "VERSION=$version" >> $env:GITHUB_ENV
           "TAG=v$version" >> $env:GITHUB_ENV
-      - uses: dtolnay/rust-toolchain@1.99.1
+      - uses: dtolnay/rust-toolchain@master
         if: steps.source.outputs.eligible == 'true'
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2.9.2
         if: steps.source.outputs.eligible == 'true'

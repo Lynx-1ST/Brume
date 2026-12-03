@@ -11,7 +11,7 @@ use egui::RichText;
 use model::{
 	Id,
 	server_admin::VoiceChange,
-	voice_settings::{CameraFrameRate, InputProfile, NoiseSuppression},
+	voice_settings::{CameraFrameRate, InputProfile, MicrophoneQuality, NoiseSuppression},
 };
 
 /// Local mutes share the 64 per-user volume slots sent to the mixer.
@@ -84,8 +84,8 @@ impl MessagingUi {
 						StageFocus::LocalScreen => {
 							self.screen.context
 								== Some((state.generation, call.channel, call.request))
-								&& self.screen.busy && (self.screen.preview.is_some()
-								|| self.screen.preview_paused)
+								&& self.screen.busy
+								&& (self.screen.preview.is_some() || self.screen.preview_paused)
 						}
 						StageFocus::Stream(user) => call.watching.contains(user),
 						StageFocus::Participant(_) => false,
@@ -421,14 +421,16 @@ impl MessagingUi {
 									.show(ui, |ui| {
 										for target in state.channels.iter().filter(|target| {
 											target.guild == Some(guild)
-												&& target.kind == 2 && target.id != channel
+												&& target.kind == 2
+												&& target.id != channel
 										}) {
 											let change = VoiceChange::Move(Some(target.id));
 											if state.can_view(target.id)
 												&& state.permission(
 													target.id,
 													model::permissions::CONNECT,
-												) == Some(true) && ui.button(&target.name).clicked()
+												) == Some(true)
+												&& ui.button(&target.name).clicked()
 											{
 												self.voice_moderation =
 													Some((guild, channel, user, change));
@@ -467,7 +469,8 @@ impl MessagingUi {
 		state.user.as_ref().is_some_and(|user| {
 			state.voice.active.as_ref().is_some_and(|call| {
 				matches!(call.phase, Phase::Connected | Phase::Waiting)
-					&& !call.muted && !call.deafened
+					&& !call.muted
+					&& !call.deafened
 					&& !call.server_muted
 					&& !call.server_deafened
 					&& self.voice_speaking.contains(&user.id)
@@ -492,7 +495,8 @@ impl MessagingUi {
 					&& matches!(call.phase, Phase::Connected | Phase::Waiting)
 					&& !call.deafened
 					&& !call.server_deafened
-			}) && self.voice_speaking.contains(&participant.user)
+			})
+			&& self.voice_speaking.contains(&participant.user)
 	}
 
 	/// Everyone in a voice channel the account can view, as the client shows them: the
@@ -857,15 +861,25 @@ impl MessagingUi {
 		ui.push_id(
 			("voice-participant", entry.channel, entry.participant.user),
 			|ui| {
-				let draggable = !state.server_admin.pending
-					&& (state.demo
-						|| (state.gateway_connected && state.auth == AuthState::Authenticated))
-					&& state.can_moderate_voice(
-						entry.guild,
-						entry.channel,
-						entry.participant.user,
-						VoiceChange::Move(None),
-					);
+				let own = state
+					.user
+					.as_ref()
+					.is_some_and(|user| user.id == entry.participant.user);
+				let draggable = (state.demo
+					|| (state.gateway_connected && state.auth == AuthState::Authenticated))
+					&& if own {
+						state.voice.active.as_ref().is_some_and(|call| {
+							call.guild == Some(entry.guild) && call.channel == entry.channel
+						})
+					} else {
+						!state.server_admin.pending
+							&& state.can_moderate_voice(
+								entry.guild,
+								entry.channel,
+								entry.participant.user,
+								VoiceChange::Move(None),
+							)
+					};
 				let (rect, row) = ui.allocate_exact_size(
 					egui::vec2(ui.available_width(), 34.0),
 					if draggable {
@@ -1147,8 +1161,11 @@ impl MessagingUi {
 								call.watching.len() >= client_core::voice::MAX_WATCHED_STREAMS
 							});
 							let can_watch = !at_limit
-								&& !is_own && !watching && (connected
-								|| (state.voice.active.is_none() && state.can_call(entry.channel)));
+								&& !is_own
+								&& !watching
+								&& (connected
+									|| (state.voice.active.is_none()
+										&& state.can_call(entry.channel)));
 							// A stream already being watched opens enlarged in its channel instead.
 							let can_open = can_watch || watching;
 							let url = state
@@ -3128,7 +3145,8 @@ impl MessagingUi {
 			);
 		}
 		if active
-			&& !input && let Some(code) = &self.voice_privacy_code
+			&& !input
+			&& let Some(code) = &self.voice_privacy_code
 		{
 			egui::CollapsingHeader::new(crate::i18n::translate(
 				"voice-voice-popup-content-voice-privacy-code",
@@ -3331,7 +3349,8 @@ impl MessagingUi {
 			];
 		}
 		if ui.is_enabled()
-			&& !demo && self.voice_camera_device_status.is_empty()
+			&& !demo
+			&& self.voice_camera_device_status.is_empty()
 			&& !self.voice_camera_devices_loading
 		{
 			self.voice_camera_device_status = "Looking for cameras...";
@@ -3817,6 +3836,37 @@ impl MessagingUi {
 		{
 			self.skip_call_switch_confirmation = !confirm;
 		}
+		design::card_divider(ui);
+		design::section(
+			ui,
+			"Microphone quality",
+			Some("What others receive from your microphone in calls. Applies at once."),
+		);
+		for (quality, label, detail) in [
+			(
+				MicrophoneQuality::Channel,
+				"Discord standard",
+				"The channel's bitrate (64 kb/s unless the server raised it), with recovery from \
+				 lost packets. Like the Discord app; best on Wi-Fi or mobile connections.",
+			),
+			(
+				MicrophoneQuality::Maximum,
+				"Maximum",
+				"Stereo at 510 kb/s, about 0.5 Mb/s upload while you talk, without loss \
+				 recovery. For music or instruments on a stable wired connection.",
+			),
+		] {
+			if design::radio_row(
+				ui,
+				self.voice_microphone_quality == quality,
+				label,
+				Some(detail),
+			)
+			.clicked()
+			{
+				self.voice_microphone_quality = quality;
+			}
+		}
 	}
 
 	/// Whether the local mute/deafen controls may emit commands for the active call.
@@ -4021,9 +4071,12 @@ impl MessagingUi {
 		};
 		let bar = ui.max_rect();
 		// A narrow stage sheds secondary controls (view toggles, device chevrons, then
-		// share/more) before anything overlaps; mute, camera and hang-up always stay.
+		// share/more) before shrinking the primary call controls.
 		let actions = 2.0 * 48.0;
-		let essential = 2.0 * 48.0 + BAR_GAP + HANG_UP;
+		let media_button =
+			((bar.width() - 2.0 * STAGE_MARGIN - BAR_GAP - HANG_UP) / 3.0).clamp(32.0, 48.0);
+		let media_buttons = 3.0 * media_button;
+		let essential = media_buttons + BAR_GAP + HANG_UP;
 		let side = [watched.is_some(), focused, screen_focused]
 			.iter()
 			.filter(|shown| **shown)
@@ -4033,18 +4086,16 @@ impl MessagingUi {
 		let side = if side_shown { side } else { 0.0 };
 		let room = bar.width() - 2.0 * STAGE_MARGIN - if side > 0.0 { side + BAR_GAP } else { 0.0 };
 		let chevrons = room >= 2.0 * 28.0 + actions + BAR_GAP + essential;
-		let media = if chevrons {
-			2.0 * (48.0 + 28.0)
-		} else {
-			2.0 * 48.0
-		};
+		let media = media_buttons + if chevrons { 2.0 * 28.0 } else { 0.0 };
 		let actions_shown = room >= media + BAR_GAP + actions + BAR_GAP + HANG_UP;
 		let width = media
-			+ BAR_GAP + if actions_shown {
-			actions + BAR_GAP
-		} else {
-			0.0
-		} + HANG_UP;
+			+ BAR_GAP
+			+ if actions_shown {
+				actions + BAR_GAP
+			} else {
+				0.0
+			}
+			+ HANG_UP;
 		let left = (bar.center().x - width * 0.5)
 			.min(bar.right() - STAGE_MARGIN - side - BAR_GAP - width)
 			.max(bar.left() + STAGE_MARGIN);
@@ -4070,7 +4121,7 @@ impl MessagingUi {
 				} else {
 					crate::icons::Icon::Microphone
 				},
-				48.0,
+				media_button,
 				voice_toggles && (can_speak || state.demo),
 				if muted { colors.danger } else { STAGE_TEXT },
 				if muted { "Unmute" } else { "Mute" },
@@ -4095,6 +4146,21 @@ impl MessagingUi {
 				);
 				self.voice_settings_popup(&settings, state.demo, true, true);
 			}
+			let label = if deafened { "Undeafen" } else { "Deafen" };
+			deafen_clicked = control(
+				ui,
+				if deafened {
+					crate::icons::Icon::HeadphonesSlash
+				} else {
+					crate::icons::Icon::Headphones
+				},
+				media_button,
+				voice_toggles,
+				if deafened { colors.danger } else { STAGE_TEXT },
+				label,
+				label,
+			)
+			.clicked();
 			camera_clicked = control(
 				ui,
 				if camera {
@@ -4102,7 +4168,7 @@ impl MessagingUi {
 				} else {
 					crate::icons::Icon::VideoSlash
 				},
-				48.0,
+				media_button,
 				controls && (camera || can_camera),
 				if camera { colors.positive } else { STAGE_TEXT },
 				if camera {
@@ -6680,10 +6746,21 @@ mod tests {
 	#[test]
 	fn voice_move_controls_dispatch_and_reject_denied_destinations() {
 		use model::{permissions as p, server_admin::Action};
-		for dragging in [false, true] {
+		for (dragging, own) in [(false, false), (true, false), (true, true)] {
 			for denied in [false, true] {
 				let mut state = test_support::voice_demo_state();
 				let guild = Id(10);
+				if own {
+					state.demo = false;
+					state.auth = AuthState::Authenticated;
+					state.gateway_connected = true;
+					state
+						.channels
+						.iter_mut()
+						.find(|c| c.id == Id(37))
+						.unwrap()
+						.user_limit = None;
+				}
 				let metadata = state.permissions.guilds.get_mut(&guild).unwrap();
 				metadata.owner = Some(Id(99));
 				metadata
@@ -6693,7 +6770,7 @@ mod tests {
 					.iter_mut()
 					.find(|role| role.id == guild)
 					.unwrap()
-					.bits = p::VIEW_CHANNEL | p::CONNECT | p::MOVE_MEMBERS;
+					.bits = p::VIEW_CHANNEL | p::CONNECT | if own { 0 } else { p::MOVE_MEMBERS };
 				for id in [Id(25), Id(37)] {
 					state.permissions.channels.insert(
 						id,
@@ -6718,17 +6795,23 @@ mod tests {
 					}]);
 				}
 				state.permissions.clear_cache();
+				let participant = if own {
+					state.user.as_ref().unwrap().id
+				} else {
+					Id(2)
+				};
 				let entry = state
 					.voice
 					.roster
 					.iter()
-					.find(|e| e.participant.user == Id(2))
+					.find(|e| e.participant.user == participant)
 					.unwrap()
 					.clone();
 				let ctx = egui::Context::default();
 				crate::design::apply(&ctx);
 				let mut view = MessagingUi {
 					guild: Some(guild),
+					voice_available: own,
 					..Default::default()
 				};
 				let frame = |view: &mut MessagingUi, state: &mut State, events| {
@@ -6776,9 +6859,12 @@ mod tests {
 				};
 				let text = frame(&mut view, &mut state, vec![]);
 				if dragging {
+					let (_, name) =
+						resolve_member_with(&state, roster_member(&state, &entry), &entry);
+					let name = name.split_whitespace().next().unwrap();
 					let source = text
 						.iter()
-						.find(|(text, _)| text.starts_with("Robin"))
+						.find(|(text, _)| text.starts_with(name))
 						.expect("participant row")
 						.1;
 					let target = text
@@ -6852,6 +6938,11 @@ mod tests {
 							);
 						}
 					}
+				}
+				if own {
+					assert_eq!(view.voice_join, (!denied).then_some(Id(37)));
+					assert_eq!(view.voice_moderation, None);
+					continue;
 				}
 				let expected =
 					(!denied).then_some((guild, Id(25), Id(2), VoiceChange::Move(Some(Id(37)))));
@@ -6948,7 +7039,9 @@ mod tests {
 									target_os = "windows",
 									target_os = "macos",
 									target_os = "linux"
-								)) && width == 240.0 && frame == 0
+								))
+								&& width == 240.0
+								&& frame == 0
 						);
 						assert!(messaging.voice_camera_preview.is_none());
 						messaging.voice_refresh_cameras = false;
@@ -7963,6 +8056,7 @@ mod tests {
 			gateway_connected: true,
 			channels: vec![model::Channel {
 				user_limit: None,
+				bitrate: None,
 				slowmode: 0,
 				last_message: None,
 				id: Id(1),

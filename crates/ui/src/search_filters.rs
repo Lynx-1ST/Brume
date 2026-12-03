@@ -1022,9 +1022,8 @@ fn user_picker(
 									user.username(),
 									user.id,
 								)
-								.is_some() || user_handle(user)
-									.as_deref()
-									.is_some_and(|handle| {
+								.is_some()
+									|| user_handle(user).as_deref().is_some_and(|handle| {
 										crate::mentions::rank_with(
 											&needle_norm,
 											needle_target,
@@ -1044,13 +1043,14 @@ fn user_picker(
 											display,
 											user.id,
 										)
-										.is_some() || crate::mentions::rank_with(
-										&needle_norm,
-										needle_target,
-										&user.name,
-										user.id,
-									)
-									.is_some()
+										.is_some()
+										|| crate::mentions::rank_with(
+											&needle_norm,
+											needle_target,
+											&user.name,
+											user.id,
+										)
+										.is_some()
 								}
 							}
 						})

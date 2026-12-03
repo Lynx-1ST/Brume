@@ -1200,7 +1200,8 @@ impl State {
 						|| channel.bytes() > 64 * 1024
 						|| self.channel(channel.id).is_some_and(|known| {
 							known.guild.is_some()
-								|| known.kind != 1 || known.recipients.len() != 1
+								|| known.kind != 1
+								|| known.recipients.len() != 1
 								|| known.recipients[0].id != user
 								|| known.recipients[0].webhook
 						}) {
@@ -1263,7 +1264,8 @@ impl State {
 						|| channel.kind != 3
 						|| channel.recipients.is_empty()
 						|| channel.recipients.len() > MAX_GROUP_RECIPIENTS
-						|| !holds_everyone || channel.recipients.iter().any(|entry| entry.webhook)
+						|| !holds_everyone
+						|| channel.recipients.iter().any(|entry| entry.webhook)
 						|| channel.bytes() > 64 * 1024
 						|| self
 							.channel(channel.id)
@@ -1406,7 +1408,8 @@ impl State {
 							+ entries
 								.iter()
 								.map(|(u, n, _)| u.heap_bytes() + n.capacity() + 64)
-								.sum::<usize>() > MAX_FRIEND_BYTES
+								.sum::<usize>()
+							> MAX_FRIEND_BYTES
 					{
 						return Err("Friend requests exceed safe capacity");
 					}
@@ -1470,15 +1473,18 @@ impl State {
 							.filter(|(id, _)| **id != user)
 							.map(|(_, (u, n, _))| {
 								u.heap_bytes()
-									+ n.capacity() + size_of::<(Id, model::User, String, bool)>()
+									+ n.capacity()
+									+ size_of::<(Id, model::User, String, bool)>()
 									+ 64
 							})
 							.sum::<usize>();
 						if (!entries.contains_key(&user) && entries.len() >= MAX_RELATIONSHIPS)
 							|| bytes
-								+ record.heap_bytes() + name.capacity()
+								+ record.heap_bytes()
+								+ name.capacity()
 								+ size_of::<(Id, model::User, String, bool)>()
-								+ 64 > MAX_FRIEND_BYTES
+								+ 64
+								> MAX_FRIEND_BYTES
 						{
 							return Err("Friend requests exceed safe capacity");
 						}
@@ -1594,15 +1600,18 @@ impl State {
 						.values()
 						.map(|(u, n)| {
 							u.heap_bytes()
-								+ n.capacity() + size_of::<(Id, model::User, String)>()
+								+ n.capacity()
+								+ size_of::<(Id, model::User, String)>()
 								+ 64
 						})
 						.sum();
 					if (!entries.contains_key(&user) && entries.len() >= MAX_RELATIONSHIPS)
 						|| bytes - old
-							+ record.heap_bytes() + name.capacity()
+							+ record.heap_bytes()
+							+ name.capacity()
 							+ size_of::<(Id, model::User, String)>()
-							+ 64 > MAX_FRIEND_BYTES
+							+ 64
+							> MAX_FRIEND_BYTES
 					{
 						return Err("Friends exceed safe capacity");
 					}
@@ -1619,7 +1628,8 @@ impl State {
 							+ entries
 								.iter()
 								.map(|(u, n, _)| u.heap_bytes() + n.capacity() + 64)
-								.sum::<usize>() > MAX_RESTRICTED_BYTES
+								.sum::<usize>()
+							> MAX_RESTRICTED_BYTES
 					{
 						return Err("Restricted users exceed safe capacity");
 					}
@@ -1668,22 +1678,26 @@ impl State {
 					let entries = &mut self.user_actions.restricted;
 					let old = entries.get(&user).map_or(0, |(u, n, _)| {
 						u.heap_bytes()
-							+ n.capacity() + size_of::<(Id, model::User, String, bool)>()
+							+ n.capacity()
+							+ size_of::<(Id, model::User, String, bool)>()
 							+ 64
 					});
 					let bytes: usize = entries
 						.values()
 						.map(|(u, n, _)| {
 							u.heap_bytes()
-								+ n.capacity() + size_of::<(Id, model::User, String, bool)>()
+								+ n.capacity()
+								+ size_of::<(Id, model::User, String, bool)>()
 								+ 64
 						})
 						.sum();
 					if (!entries.contains_key(&user) && entries.len() >= MAX_RELATIONSHIPS)
 						|| bytes - old
-							+ record.heap_bytes() + name.capacity()
+							+ record.heap_bytes()
+							+ name.capacity()
 							+ size_of::<(Id, model::User, String, bool)>()
-							+ 64 > MAX_RESTRICTED_BYTES
+							+ 64
+							> MAX_RESTRICTED_BYTES
 					{
 						return Err("Restricted users exceed safe capacity");
 					}
@@ -3006,6 +3020,7 @@ mod tests {
 			selected: Some(Id(10)),
 			channels: vec![model::Channel {
 				user_limit: None,
+				bitrate: None,
 				slowmode: 0,
 				id: Id(10),
 				guild: None,

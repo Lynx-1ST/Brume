@@ -1015,7 +1015,8 @@ impl MessagingUi {
 								&& slot == Slot::Roster(Shortcut::Pinned)
 								&& state.can_view(channel.id);
 							let draggable = slot == Slot::Tree
-								&& !nested && !state.channel_action_pending()
+								&& !nested
+								&& !state.channel_action_pending()
 								&& state.can_manage_channel(channel.id);
 							let active = state.selected == Some(channel.id);
 							if channel.kind == 2 {
@@ -1028,7 +1029,9 @@ impl MessagingUi {
 									.inner;
 								match action {
 									Some(crate::voice::VoiceRowAction::Chat) => {
-										self.channel_menu.request_voice_chat(state, channel.id)
+										self.voice_chat_open = true;
+										self.focus_switched_composer = true;
+										selected = Some(channel.id);
 									}
 									Some(crate::voice::VoiceRowAction::Invite) => {
 										self.channel_menu.request_channel_invite(state, channel.id)
@@ -1041,6 +1044,40 @@ impl MessagingUi {
 									response.dnd_set_drag_payload(ChannelDrag(channel.id));
 								}
 								if let Some(source) =
+									response.dnd_hover_payload::<crate::voice::VoiceDrag>()
+									&& let Some(user) = state.user.as_ref()
+									&& user.id == source.2
+									&& source.1 != channel.id
+									&& channel.guild == Some(source.0)
+									&& state.voice.active.as_ref().is_some_and(|call| {
+										call.guild == Some(source.0) && call.channel == source.1
+									}) {
+									let unavailable = self.call_unavailable(state, channel.id);
+									ui.painter().rect_stroke(
+										response.rect.shrink(1.0),
+										6,
+										(
+											2.0,
+											if unavailable.is_some() {
+												colors.danger
+											} else {
+												colors.positive
+											},
+										),
+										egui::StrokeKind::Inside,
+									);
+									if response
+										.dnd_release_payload::<crate::voice::VoiceDrag>()
+										.is_some()
+									{
+										if let Some(reason) = unavailable {
+											self.toasts.push(design::Level::Error, reason);
+										} else {
+											self.voice_join = Some(channel.id);
+											selected = Some(channel.id);
+										}
+									}
+								} else if let Some(source) =
 									response.dnd_hover_payload::<crate::voice::VoiceDrag>()
 									&& state.can_moderate_voice(
 										source.0,
@@ -1179,8 +1216,10 @@ impl MessagingUi {
 									crate::design::row_highlight(ui, colors.hover, 1.0),
 								);
 							}
-							if dm_list
-								&& channel.kind == 1 && let Some(user) = channel.recipients.first()
+							if active
+								&& dm_list
+								&& channel.kind == 1
+								&& let Some(user) = channel.recipients.first()
 							{
 								self.avatars.paint_nameplate(
 									ui,
@@ -1241,7 +1280,8 @@ impl MessagingUi {
 									30.0
 								} else {
 									0.0
-								} + channel_marks::trailing(access);
+								}
+								+ channel_marks::trailing(access);
 							let content = egui::Rect::from_min_max(
 								egui::pos2(highlight.left() + 8.0, row.top()),
 								egui::pos2(row.right() - 8.0 - trailing, row.bottom()),
@@ -1636,7 +1676,8 @@ impl MessagingUi {
 								selected = Some(channel.id);
 							}
 							if !enabled
-								&& response.clicked() && let Some(url) = external
+								&& response.clicked()
+								&& let Some(url) = external
 							{
 								self.timeline.browser_opening = Some(url);
 							}
@@ -2169,6 +2210,7 @@ mod tests {
 	fn channel(id: u64, kind: u8, position: i32, parent_id: Option<Id>) -> Channel {
 		Channel {
 			user_limit: None,
+			bitrate: None,
 			slowmode: 0,
 			last_message: None,
 			id: Id(id),
@@ -3006,7 +3048,8 @@ mod tests {
 				});
 				let pill = rects.iter().any(|(rect, fill)| {
 					*fill == colors.text_strong
-						&& near(*rect) && rect.width() <= 6.0
+						&& near(*rect)
+						&& rect.width() <= 6.0
 						&& rect.height() <= 12.0
 				});
 				let label = labels.iter().find(|label| label.contains(name)).cloned();
@@ -3282,6 +3325,9 @@ mod tests {
 			..Default::default()
 		};
 		let ctx = egui::Context::default();
+		ctx.enable_accesskit();
+		let chat_label = crate::i18n::translate("voice-open-chat");
+		let chat_position = std::cell::Cell::new(None);
 		let mut time = 0.0;
 		// Returns the channel row picked, call commands and row positions after one frame.
 		let mut frame = |view: &mut MessagingUi, state: &mut State, step, events| {
@@ -3299,6 +3345,23 @@ mod tests {
 				},
 				|ui| picked = view.channel_list(ui, state),
 			);
+			if let Some(bounds) =
+				output
+					.platform_output
+					.accesskit_update
+					.as_ref()
+					.and_then(|update| {
+						update.nodes.iter().find_map(|(_, node)| {
+							(node.label() == Some(chat_label.as_str()))
+								.then(|| node.bounds())
+								.flatten()
+						})
+					}) {
+				chat_position.set(Some(egui::pos2(
+					((bounds.x0 + bounds.x1) / 2.0) as f32,
+					((bounds.y0 + bounds.y1) / 2.0) as f32,
+				)));
+			}
 			let mut rows = BTreeMap::new();
 			for clipped in &output.shapes {
 				walk(&clipped.shape, &mut rows);
@@ -3308,6 +3371,39 @@ mod tests {
 			view.apply_voice_join(state, &mut commands);
 			(picked, commands, rows)
 		};
+		let (_, _, rows) = frame(&mut view, &mut state, 0.05, vec![]);
+		assert!(chat_position.get().is_none());
+		frame(
+			&mut view,
+			&mut state,
+			0.05,
+			vec![egui::Event::PointerMoved(rows["Quiet room"])],
+		);
+		let chat = chat_position
+			.get()
+			.expect("hover exposes the voice chat shortcut");
+		frame(
+			&mut view,
+			&mut state,
+			0.05,
+			vec![egui::Event::PointerMoved(chat)],
+		);
+		for pressed in [true, false] {
+			let (picked, commands, _) = frame(
+				&mut view,
+				&mut state,
+				0.05,
+				vec![egui::Event::PointerButton {
+					pos: chat,
+					button: egui::PointerButton::Primary,
+					pressed,
+					modifiers: egui::Modifiers::NONE,
+				}],
+			);
+			assert_eq!(picked, (!pressed).then_some(Id(37)));
+			assert!(commands.is_empty() && view.voice_switch.is_none());
+		}
+		assert!(view.voice_chat_open);
 		let mut click = |view: &mut MessagingUi, state: &mut State, name: &str, times| {
 			// Separate scenarios fall outside egui's double-click window.
 			let (_, _, rows) = frame(view, state, 1.0, vec![]);

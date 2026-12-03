@@ -664,6 +664,7 @@ impl MessagingUi {
 					theme.text,
 					egui::Sense::hover(),
 					true,
+					true,
 				);
 				if let Some(profile) = profile {
 					ui.add(

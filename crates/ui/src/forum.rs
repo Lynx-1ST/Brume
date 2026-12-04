@@ -2373,8 +2373,8 @@ mod tests {
 					);
 				},
 			);
-			assert_eq!(avatars.texture_id("emoji-9002").is_some(), visible);
 			output.drop_without_applying_deltas();
+			assert_eq!(avatars.texture_id("emoji-9002@32").is_some(), visible);
 		}
 	}
 

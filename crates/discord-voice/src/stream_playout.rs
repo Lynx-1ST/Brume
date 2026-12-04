@@ -15,6 +15,7 @@ struct Source {
 pub(crate) struct Playout {
 	sources: Vec<Source>,
 	stats: [u64; 2],
+	gain: crate::limiter::Ramp,
 }
 impl Playout {
 	pub fn take_stats(&mut self) -> [u64; 2] {
@@ -27,6 +28,7 @@ impl Playout {
 		enabled: bool,
 		stalled: bool,
 	) -> Option<PlaybackFrame> {
+		let muted = volume == 0 && self.gain.is_silent();
 		self.sources.retain(|source| {
 			source
 				.session
@@ -35,7 +37,7 @@ impl Playout {
 		});
 		for _ in 0..8 * MAX_STREAMS {
 			let Ok(frame) = source.try_recv() else { break };
-			if !enabled || volume == 0 || !frame.is_current() {
+			if !enabled || muted || !frame.is_current() {
 				continue;
 			}
 			let index =
@@ -68,8 +70,14 @@ impl Playout {
 			}
 			pending.push_back(frame);
 		}
-		if !enabled || volume == 0 {
+		// Turning the volume to zero fades the playing frame out first; the next tick
+		// flushes. Disabled playback flushes at once.
+		if !enabled || muted {
 			self.sources.clear();
+			// After a fade to zero, keep the gain there so raising the volume fades in.
+			if !muted {
+				self.gain.reset();
+			}
 			return None;
 		}
 		// A late tick says this client was busy, not that the queued stream audio went stale.
@@ -131,16 +139,19 @@ impl Playout {
 				output = Some(frame);
 			}
 		}
-		let gain = f32::from(volume.min(200)) / 100.0;
+		let target = crate::limiter::gain(volume);
 		if let Some(output) = &mut output {
-			for sample in &mut output.samples {
-				*sample = (*sample * gain).clamp(-1.0, 1.0);
+			for (index, sample) in output.samples.iter_mut().enumerate() {
+				*sample *= self.gain.at(target, index);
 			}
 			if let Some(right) = &mut output.right {
-				for sample in right {
-					*sample = (*sample * gain).clamp(-1.0, 1.0);
+				for (index, sample) in right.iter_mut().enumerate() {
+					*sample *= self.gain.at(target, index);
 				}
 			}
+			self.gain.finish(target);
+		} else {
+			self.gain.reset();
 		}
 		output
 	}
@@ -215,6 +226,7 @@ mod tests {
 					presentation: Some(clock.stamp(at)),
 					additional_presentations: std::array::from_fn(|_| None),
 					has_call_audio: false,
+					lead: crate::presentation::Lead::Same,
 				})
 				.unwrap();
 			}
@@ -239,6 +251,9 @@ mod tests {
 			PlaybackFrame::mix(None, Some(frame)).is_some(),
 			"retiring the first source must preserve other mixed streams"
 		);
+		// Turning volume to zero fades out one playing frame before flushing on the next tick.
+		let faded = playout.next(&receive, 0, true, false).unwrap();
+		assert_eq!(faded.samples[959], 0.0);
 		assert!(playout.next(&receive, 0, true, false).is_none());
 		assert!(playout.sources.is_empty());
 	}
@@ -256,6 +271,7 @@ mod tests {
 				presentation: Some(clock.stamp(std::time::Instant::now())),
 				additional_presentations: std::array::from_fn(|_| None),
 				has_call_audio: false,
+				lead: crate::presentation::Lead::Same,
 			})
 			.unwrap();
 		}
@@ -272,6 +288,17 @@ mod tests {
 			playout.next(&receive, 100, true, false).unwrap().samples[0],
 			0.2
 		);
+		// Muting a playing stream fades it across one frame before it stops, and
+		// unmuting fades it back in.
+		let fade = playout.next(&receive, 0, true, false).unwrap().samples;
+		assert!(fade[0] > 0.19 && fade[959] == 0.0);
+		send.send([0.2; 960].into()).unwrap();
+		assert!(playout.next(&receive, 0, true, false).is_none());
+		for _ in 0..3 {
+			send.send([0.2; 960].into()).unwrap();
+		}
+		let back = playout.next(&receive, 100, true, false).unwrap().samples;
+		assert!(back[0] < 0.01 && back[959] == 0.2);
 	}
 	#[test]
 	fn scheduler_bursts_preserve_sample_order_and_a_continuous_output_cadence() {

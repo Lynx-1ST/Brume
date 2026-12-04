@@ -152,7 +152,9 @@ impl Desktop {
 				.retain(|saved| Some(saved.id) != old_account);
 		}
 		if let Err(error) = extension_logout {
-			self.messaging.extensions.status = error;
+			self.messaging
+				.extensions
+				.notify(ui::design::Level::Error, error);
 			self.cache_error = true;
 			self.cache_status = "Extension account data removal could not be queued";
 		}
@@ -370,20 +372,16 @@ impl Desktop {
 					ui.ctx().request_repaint_after(Duration::from_millis(16));
 				}
 				ui::loading_screen::paint_backdrop(ui, ui.max_rect(), elapsed);
-				ui::design::window_drag(ui, ui.max_rect());
+				if !self.messaging.uses_native_title_bar() {
+					ui::design::window_drag(ui, ui.max_rect());
+				}
+				let custom_windows_controls = ui::design::WINDOW_CONTROLS_WIDTH > 0.0
+					&& !self.messaging.uses_native_title_bar();
 				egui::Frame::NONE
 					.inner_margin(egui::Margin {
 						left: (16.0 + self.traffic_light_inset()) as i8,
-						right: if ui::design::WINDOW_CONTROLS_WIDTH > 0.0 {
-							0
-						} else {
-							16
-						},
-						top: if ui::design::WINDOW_CONTROLS_WIDTH > 0.0 {
-							0
-						} else {
-							16
-						},
+						right: if custom_windows_controls { 0 } else { 16 },
+						top: if custom_windows_controls { 0 } else { 16 },
 						bottom: 0,
 					})
 					.show(ui, |ui| {
@@ -396,7 +394,7 @@ impl Desktop {
 							ui.with_layout(
 								egui::Layout::right_to_left(egui::Align::Center),
 								|ui| {
-									if !self.messaging.hide_title_bar {
+									if !self.messaging.uses_native_title_bar() {
 										ui::design::window_controls(ui);
 									}
 								},
@@ -450,7 +448,7 @@ impl Desktop {
 			});
 	}
 	pub(super) fn traffic_light_inset(&self) -> f32 {
-		if self.messaging.hide_title_bar {
+		if self.messaging.uses_native_title_bar() {
 			0.0
 		} else {
 			ui::design::TRAFFIC_LIGHT_INSET
@@ -467,7 +465,9 @@ impl Desktop {
 					.frame(egui::Frame::NONE)
 					.show(ui, |ui| {
 						// Drag first: later widgets win hit testing, so the header buttons stay clickable.
-						ui::design::window_drag(ui, ui.max_rect());
+						if !self.messaging.uses_native_title_bar() {
+							ui::design::window_drag(ui, ui.max_rect());
+						}
 						ui.horizontal_centered(|ui| {
 							ui.add_space(16.0 + self.traffic_light_inset());
 							app_mark(ui, 20.0);
@@ -490,7 +490,7 @@ impl Desktop {
 								egui::Layout::right_to_left(egui::Align::Center),
 								|ui| {
 									if (ui::design::WINDOW_CONTROLS_WIDTH > 0.0
-										&& !self.messaging.hide_title_bar)
+										&& !self.messaging.uses_native_title_bar())
 										|| self.messaging.uses_custom_title_bar()
 									{
 										ui::design::window_controls(ui);
@@ -546,8 +546,8 @@ impl Desktop {
 						ui.add_space(((ui.available_height() - form) * 0.42).max(16.0));
 						// The QR code sits beside the form when the window has room for both.
 						let wide = self.sign_in_shows_form()
-							&& self.native.wide() && ui.available_width()
-							>= SIGN_IN_WIDE + 32.0;
+							&& self.native.wide()
+							&& ui.available_width() >= SIGN_IN_WIDE + 32.0;
 						let width = if wide {
 							SIGN_IN_WIDE
 						} else if self.sign_in_shows_form() {

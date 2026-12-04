@@ -225,6 +225,9 @@ impl Audio {
 				let mut metrics = Metrics::new(Scope::Audio);
 				let mut streams: Option<(u64, Streams)> = None;
 				let mut echo = echo::Echo::new();
+				// Calls apply speaker volume in the transport; the microphone test applies it here.
+				let mut preview_gain = crate::limiter::Ramp::default();
+				let mut preview_limiter = crate::limiter::Limiter::default();
 				let mut opened_at: Option<Instant> = None;
 				let mut current = selected.borrow_and_update().clone();
 				let mut opened_once = false;
@@ -282,8 +285,21 @@ impl Audio {
 					{
 						// A live call keeps its place in the channel: the device is reopened as soon
 						// as the system offers it again, exactly as in the official client.
+						if worker_gate
+							.revision
+							.compare_exchange(
+								revision,
+								revision + 1,
+								Ordering::AcqRel,
+								Ordering::Acquire,
+							)
+							.is_err()
+						{
+							// A device change landed first; the next iteration owns it.
+							continue;
+						}
+						let next = revision + 1;
 						recovery_attempts += 1;
-						let next = worker_gate.revision.fetch_add(1, Ordering::AcqRel) + 1;
 						streams = None;
 						if recovery_attempts >= MAX_RECOVERY_ATTEMPTS {
 							worker_gate.devices_missing.store(true, Ordering::Release);
@@ -397,6 +413,8 @@ impl Audio {
 					let mut noise_frames = 0;
 					if reset {
 						echo.reset();
+						preview_gain.reset();
+						preview_limiter.reset();
 						active.input_gate = crate::activity::InputGate::default();
 						for _ in 0..8 {
 							let _ = active.input.pop();
@@ -476,7 +494,13 @@ impl Audio {
 									echo.speech_probability(),
 								);
 								if preview {
-									drops += u64::from(active.output.push(frame.into()).is_err());
+									let mut heard = frame;
+									let gain =
+										f32::from(worker_gate.output_gain.load(Ordering::Relaxed))
+											/ 100.0;
+									preview_gain.apply(&mut heard, gain);
+									preview_limiter.apply(&mut heard);
+									drops += u64::from(active.output.push(heard.into()).is_err());
 								} else if audible {
 									drops += u64::from(capture.try_send(frame).is_err());
 								}
@@ -1219,10 +1243,9 @@ impl Playback {
 				self.reference.sample(0.0);
 			}
 		} else {
-			let gain = f32::from(gate.output_gain.load(Ordering::Relaxed)) / 100.0;
+			// Speaker volume and limiting happen before frames reach this callback.
 			for (n, frame) in data.chunks_mut(channels).enumerate() {
 				let (left, right) = self.sample_at(Some((at, n)));
-				let (left, right) = (amplify(left, gain), amplify(right, gain));
 				// The echo canceller models one speaker signal, and a mono device plays one, so
 				// both take the downmix. A mono frame has right == left, leaving calls unchanged.
 				let mono = (left + right) * 0.5;
@@ -1291,7 +1314,14 @@ impl Playback {
 					self.gaps[0] += 1;
 					break;
 				};
-				if !frame.is_current() {
+				let stale = !frame.is_current();
+				// The first millisecond may come from the previous frame's source; see `Lead`.
+				let lead_stale = match &frame.lead {
+					crate::presentation::Lead::Same => stale,
+					crate::presentation::Lead::Call => false,
+					crate::presentation::Lead::Stream(tag) => !tag.is_current(),
+				};
+				if stale && lead_stale {
 					self.gaps[1] += 1;
 					continue;
 				}
@@ -1307,6 +1337,18 @@ impl Playback {
 				}
 				self.frame = frame.samples;
 				self.right = frame.right;
+				let block = crate::limiter::BLOCK;
+				if stale {
+					self.frame[block..].fill(0.0);
+					if let Some(right) = &mut self.right {
+						right[block..].fill(0.0);
+					}
+				} else if lead_stale {
+					self.frame[..block].fill(0.0);
+					if let Some(right) = &mut self.right {
+						right[..block].fill(0.0);
+					}
+				}
 				break;
 			}
 			self.index = 0;
@@ -1681,7 +1723,7 @@ mod tests {
 	}
 
 	#[test]
-	fn callback_gain_defaults_clamps_and_sanitizes_without_devices() {
+	fn gain_defaults_clamps_and_sanitizes_without_devices() {
 		let audio = audio_without_devices();
 		assert_eq!(audio.gate.input_gain.load(Ordering::Relaxed), 100);
 		assert_eq!(audio.gate.output_gain.load(Ordering::Relaxed), 100);
@@ -1709,7 +1751,8 @@ mod tests {
 				let mut rendered = [0.0_f32; 1920];
 				playback.render(&mut rendered, 2, &audio.gate);
 				assert_eq!(&rendered[..2], &[0.0, 0.0]);
-				assert!(rendered[2..].iter().all(|s| *s == expected));
+				// Speaker volume is applied before the limiter, upstream of the callback.
+				assert!(rendered[2..].iter().all(|s| *s == sample));
 			}
 		}
 		for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
@@ -1757,20 +1800,20 @@ mod tests {
 		capture.process(&[0.25; 961], 1, &audio.gate);
 		assert_eq!(captured.pop().unwrap(), [0.25; 960]);
 		playback.render(&mut rendered, 1, &audio.gate);
-		assert_eq!(rendered, [0.0; 2]);
+		assert_eq!(rendered, [0.25; 2]);
 		audio.set_gain(0, 200);
 		capture.process(&[0.25; 960], 1, &audio.gate);
 		let frame = captured.pop().unwrap();
 		assert_eq!(frame, [0.25; 960]); // Microphone gain now follows AEC on the worker.
 		playback.render(&mut rendered, 1, &audio.gate);
-		assert_eq!(rendered, [0.5; 2]);
+		assert_eq!(rendered, [0.25; 2]);
 
 		audio.set_controls(true, false);
 		capture.process(&[0.75; 961], 1, &audio.gate);
 		assert!(captured.pop().is_err());
 		playback.render(&mut rendered, 1, &audio.gate);
 		// Muting the microphone never drops what you are hearing.
-		assert_eq!(rendered, [0.5; 2]);
+		assert_eq!(rendered, [0.25; 2]);
 		audio.set_controls(false, true);
 		playback_send.push([0.75; 960].into()).unwrap();
 		capture.process(&[0.75; 961], 1, &audio.gate);
@@ -1981,6 +2024,7 @@ mod tests {
 			presentation: Some(clock.stamp(now)),
 			additional_presentations: std::array::from_fn(|_| None),
 			has_call_audio: false,
+			lead: crate::presentation::Lead::Same,
 		};
 		let (mut send, receive) = rtrb::RingBuffer::new(8);
 		let mixed = crate::PlaybackFrame::mix(Some([0.2; 960]), Some(stream())).unwrap();
@@ -2001,6 +2045,40 @@ mod tests {
 			assert_eq!(playback.pull(Some((now, 0))), (0.2, 0.2));
 		}
 		assert_eq!(playback.gaps, [0, 1]);
+		// The limiter's delayed millisecond keeps its own owner: a stale stream frame still
+		// plays the call audio ahead of it, and a call frame drops the stale stream ahead of it.
+		let lead = |lead, samples: [f32; 960], presentation| crate::PlaybackFrame {
+			lead,
+			presentation,
+			..crate::PlaybackFrame::from(samples)
+		};
+		let stale = clock.stamp(now);
+		clock.reset();
+		send.push(lead(
+			crate::presentation::Lead::Call,
+			[0.4; 960],
+			Some(stale.clone()),
+		))
+		.unwrap();
+		send.push(lead(
+			crate::presentation::Lead::Stream(stale),
+			[0.6; 960],
+			None,
+		))
+		.unwrap();
+		let played: Vec<_> = (0..1920).map(|_| playback.pull(Some((now, 0)))).collect();
+		let block = crate::limiter::BLOCK;
+		assert!(played[..block].iter().all(|sample| *sample == (0.4, 0.4)));
+		assert!(
+			played[block..960 + block]
+				.iter()
+				.all(|sample| *sample == (0.0, 0.0))
+		);
+		assert!(
+			played[960 + block..]
+				.iter()
+				.all(|sample| *sample == (0.6, 0.6))
+		);
 		// Invalidated timing metadata cannot move the new stream's output clock.
 		assert_eq!(clock.stamp(now).deadline(now), now);
 	}
@@ -2021,6 +2099,7 @@ mod tests {
 			samples: [0.6; 960],
 			right: Some([-0.6; 960]),
 			presentation: None,
+			lead: crate::presentation::Lead::Same,
 		})
 		.unwrap();
 		// 44.1 kHz resamples, so a per-channel phase would slide the two apart.
@@ -2054,6 +2133,7 @@ mod tests {
 				(index == 0).then(|| additional.stamp(now))
 			}),
 			has_call_audio: false,
+			lead: crate::presentation::Lead::Same,
 			samples: [0.2; 960],
 			right: None,
 			presentation: Some(clock.stamp(now)),
@@ -2080,6 +2160,7 @@ mod tests {
 			session: None,
 			additional_presentations: std::array::from_fn(|_| None),
 			has_call_audio: false,
+			lead: crate::presentation::Lead::Same,
 			samples: [0.8; 960],
 			right: None,
 			presentation: Some(clock.stamp(now)),

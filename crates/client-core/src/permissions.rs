@@ -180,17 +180,18 @@ impl Permissions {
 							&& roles.iter().all(|role| {
 								role.name.chars().count() <= 100 && role.colors().valid()
 							})
-					}) && g
-					.member
-					.as_ref()
-					.is_none_or(|member| member.roles.len() <= 512)
-			}) && self.channels.values().all(|c| {
-			c.id.0 != 0
-				&& c.guild.0 != 0
-				&& c.overwrites
-					.as_ref()
-					.is_none_or(|overwrites| overwrites.len() <= 1000)
-		}) {
+					})
+					&& g.member
+						.as_ref()
+						.is_none_or(|member| member.roles.len() <= 512)
+			})
+			&& self.channels.values().all(|c| {
+				c.id.0 != 0
+					&& c.guild.0 != 0
+					&& c.overwrites
+						.as_ref()
+						.is_none_or(|overwrites| overwrites.len() <= 1000)
+			}) {
 			Some(bytes)
 		} else {
 			None
@@ -1134,7 +1135,8 @@ mod tests {
 		let decide = |now| {
 			store
 				.effective(Id(2), &guild, Id(3), Some(&[]), now)
-				.unwrap() & p::SEND_MESSAGES
+				.unwrap()
+				& p::SEND_MESSAGES
 				!= 0
 		};
 		assert!(!decide(90));

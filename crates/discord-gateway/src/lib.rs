@@ -3678,7 +3678,8 @@ mod tests {
 					events
 						.iter()
 						.filter(|event| **event == "disconnected")
-						.count() >= 2
+						.count()
+						>= 2
 				);
 				assert_eq!(
 					events

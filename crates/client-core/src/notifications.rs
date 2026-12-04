@@ -1076,10 +1076,12 @@ impl State {
 					|| old
 						.iter()
 						.map(|setting| setting.bytes() + 64)
-						.sum::<usize>() + entries
-						.iter()
-						.map(|setting| setting.bytes() + 64)
-						.sum::<usize>() > MAX_SETTINGS_BYTES
+						.sum::<usize>()
+						+ entries
+							.iter()
+							.map(|setting| setting.bytes() + 64)
+							.sum::<usize>()
+						> MAX_SETTINGS_BYTES
 					|| overrides.saturating_add(old_overrides) > MAX_NAV
 					|| keys.len() != entries.len()
 					|| entries.iter().any(|s| {
@@ -1093,7 +1095,8 @@ impl State {
 								.iter()
 								.map(|(id, _)| *id)
 								.collect::<BTreeSet<_>>()
-								.len() != s.channel_mute_until.len()
+								.len()
+								!= s.channel_mute_until.len()
 							|| s.channel_mute_until.iter().any(|(id, until)| {
 								*until < 0 || channels.get(id) != Some(&Some(true))
 							}) {
@@ -1443,6 +1446,7 @@ mod tests {
 				.into_iter()
 				.map(|id| Channel {
 					user_limit: None,
+					bitrate: None,
 					slowmode: 0,
 					id: Id(id),
 					guild: Some(Id(1)),

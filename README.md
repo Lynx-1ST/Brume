@@ -13,7 +13,7 @@ Giao diện chính chạy native; đăng nhập sử dụng trang Discord chính
 <p align="center">
   <a href="https://github.com/Lynx-1ST/Brume/releases"><img src="https://img.shields.io/github/v/release/Lynx-1ST/Brume?include_prereleases&label=Windows%20release" alt="Bản phát hành Windows" /></a>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/platform-Windows%20x64-blue" alt="Windows x64" /></a>
-  <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/Rust-1.99.1-orange?logo=rust" alt="Rust 1.99.1" /></a>
+  <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/Rust-1.100.1-orange?logo=rust" alt="Rust 1.100.1" /></a>
   <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green" alt="MIT hoặc Apache-2.0" /></a>
 </p>
 

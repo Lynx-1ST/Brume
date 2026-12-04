@@ -71,7 +71,8 @@ impl State {
 						&& self
 							.channel(request.channel)
 							.and_then(|channel| channel.guild)
-							== guild && self.can_view(request.channel)
+							== guild
+						&& self.can_view(request.channel)
 				})
 			})
 			.flat_map(|view| view.rows.iter());

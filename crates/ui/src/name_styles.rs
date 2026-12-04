@@ -52,10 +52,16 @@ pub(crate) fn label(
 	fallback: Color32,
 	sense: egui::Sense,
 	always: bool,
+	selectable: bool,
 ) -> egui::Response {
 	let width = ui.available_width();
 	// Twemoji art replaces the font's monochrome emoji (flags show as boxed letters), as in chat.
-	let spans = crate::emoji::name_spans_in(ui.ctx(), text);
+	// A selectable galley must retain the original characters for clipboard ranges.
+	let spans = if selectable {
+		Vec::new()
+	} else {
+		crate::emoji::name_spans_in(ui.ctx(), text)
+	};
 	let Some(style) = style else {
 		let size = ui.fonts_mut(|fonts| fonts.row_height(&font));
 		let galley = crate::role_names::galley_with_emoji(
@@ -65,7 +71,7 @@ pub(crate) fn label(
 			return ui.add(
 				egui::Label::new(galley)
 					.truncate()
-					.selectable(false)
+					.selectable(selectable)
 					.sense(sense),
 			);
 		}
@@ -73,7 +79,7 @@ pub(crate) fn label(
 		let interactive = sense != egui::Sense::hover();
 		let (pos, galley, mut response) = egui::Label::new(galley)
 			.truncate()
-			.selectable(false)
+			.selectable(selectable)
 			.sense(sense)
 			.layout_in_ui(ui);
 		response
@@ -92,8 +98,14 @@ pub(crate) fn label(
 			} else {
 				egui::Stroke::NONE
 			};
-			ui.painter().add(
-				egui::epaint::TextShape::new(pos, galley.clone(), color).with_underline(underline),
+			paint_name_text(
+				ui,
+				&response,
+				pos,
+				galley.clone(),
+				color,
+				underline,
+				selectable,
 			);
 			crate::emoji::paint_name_slots(ui, &galley, pos, text, &spans, size);
 		}
@@ -116,6 +128,11 @@ pub(crate) fn label(
 		width,
 		&spans,
 	);
+	let sense = if selectable {
+		sense.union(egui::Sense::click_and_drag())
+	} else {
+		sense
+	};
 	let (rect, mut response) = ui.allocate_exact_size(vec2(plain.size().x, row), sense);
 	// `contains_pointer` ignores the row or message widget that sits over the name.
 	let styled = always || ROW_HOVER.get() || response.contains_pointer();
@@ -138,7 +155,15 @@ pub(crate) fn label(
 	if styled {
 		paint_backdrop(ui, backdrop, style, &galley, pos);
 	}
-	ui.painter().galley(pos, galley.clone(), fallback);
+	paint_name_text(
+		ui,
+		&response,
+		pos,
+		galley.clone(),
+		fallback,
+		egui::Stroke::NONE,
+		selectable,
+	);
 	if !spans.is_empty() {
 		crate::emoji::paint_name_slots(ui, &galley, pos, text, &spans, size);
 	}
@@ -147,6 +172,25 @@ pub(crate) fn label(
 		response = response.on_hover_text(text);
 	}
 	response
+}
+
+fn paint_name_text(
+	ui: &Ui,
+	response: &egui::Response,
+	pos: Pos2,
+	galley: Arc<Galley>,
+	color: Color32,
+	underline: egui::Stroke,
+	selectable: bool,
+) {
+	if selectable {
+		egui::text_selection::LabelSelectionState::label_text_selection(
+			ui, response, pos, galley, color, underline,
+		);
+	} else {
+		ui.painter()
+			.add(egui::epaint::TextShape::new(pos, galley, color).with_underline(underline));
+	}
 }
 
 /// Gradient stops for a style: every colour for the gradient effects, none for solid ones.

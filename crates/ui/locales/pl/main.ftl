@@ -92,6 +92,8 @@ your-account = Twoje konto
 reconnecting = Ponowne łączenie…
 hide-chat = Ukryj czat
 show-chat = Pokaż czat
+guild-folders-mentions-above = Przejdź do nieprzeczytanych wzmianek powyżej
+guild-folders-mentions-below = Przejdź do nieprzeczytanych wzmianek poniżej
 settings-text-sizes = Rozmiar tekstu
 settings-text-size-chat = Wiadomości na czacie
 settings-text-size-channels = Lista kanałów
@@ -966,8 +968,6 @@ extensions-ui-composer-menu-tools = Narzędzia
 # Context: consent_modal
 extensions-ui-consent-modal-allow-every-listed-permission-to-continue = Aby kontynuować, przyznaj wszystkie wymienione uprawnienia.
 # Context: consent_modal
-extensions-ui-consent-modal-allow-this-extension-to = Zezwól temu rozszerzeniu na:
-# Context: consent_modal
 extensions-ui-consent-modal-by = Autor:
 # Context: consent_modal
 extensions-ui-consent-modal-cancel = Anuluj
@@ -995,15 +995,6 @@ extensions-ui-consent-modal-view-source = Wyświetl kod źródłowy
 extensions-ui-preview-image-preview = Podgląd
 # Context: preview_image
 extensions-ui-preview-image-view-preview = Zobacz podgląd
-# Context: preview_modal
-extensions-ui-preview-modal-close-preview = Zamknij podgląd
-# Context: preview_modal
-extensions-ui-preview-modal-creator-preview = Podgląd od twórcy
-# Context: preview_modal
-extensions-ui-preview-modal-example-deleted-message-appearance = Przykładowy wygląd usuniętej wiadomości
-# Context: preview_modal
-extensions-ui-preview-modal-selecting-artwork-sends-it-as-an-image-attachment = Wybranie grafiki powoduje wysłanie jej jako załącznika graficznego.
-extensions-ui-preview-modal-unavailable-artwork-falls-back-to-images = Niedostępne emoji i naklejki są wysyłane jako załączniki graficzne.
 # Context: settings
 extensions-ui-settings-no-extensions-yet = Nie ma jeszcze żadnych rozszerzeń
 # Context: settings
@@ -1044,8 +1035,6 @@ extensions-ui-theme-preview-bar-theme-preview = Podgląd motywu
 extensions-ui-toolbar-checking-for-packages-and-updates = Sprawdzanie pakietów i aktualizacji
 # Context: toolbar
 extensions-ui-toolbar-clear-search = Wyczyść wyszukiwanie
-# Context: toolbar
-extensions-ui-toolbar-dismiss = Zamknij
 # Context: toolbar
 extensions-ui-toolbar-import-theme = Importuj motyw…
 # Context: toolbar
@@ -2091,6 +2080,29 @@ profile-edit-show-saved-in-preview = Zapisano w podglądzie
 profile-edit-show-saving-profile = Zapisywanie profilu…
 # Context: show
 profile-edit-show-you-have-unsaved-changes = Masz niezapisane zmiany.
+profile-edit-scope-main = Profil główny
+profile-edit-scope-server = Profile na serwerach
+profile-edit-server-choose-server = Wybierz serwer
+profile-edit-server-no-servers = Nie masz jeszcze serwerów
+profile-edit-server-no-servers-detail = Dołącz do serwera, aby dostosować profil na nim.
+profile-edit-server-nickname = Pseudonim na serwerze
+profile-edit-server-nickname-hint = Pozostaw puste, aby użyć nazwy wyświetlanej.
+profile-edit-server-nickname-no-permission = Nie masz uprawnień do zmiany pseudonimu na tym serwerze.
+profile-edit-server-picture = Zdjęcie profilowe na serwerze
+profile-edit-server-picture-remove-hint = Po zapisaniu na serwerze będzie widoczne Twoje główne zdjęcie profilowe.
+profile-edit-server-pronouns-hint = Pozostaw puste, aby użyć zaimków z profilu głównego.
+profile-edit-server-about-me-hint = Pozostaw puste, aby użyć sekcji „O mnie” z profilu głównego.
+profile-edit-server-nitro-hint = Zdjęcie profilowe, zaimki i sekcja „O mnie” na serwerze mogą wymagać Nitro na Discordzie.
+profile-edit-server-loading = Ładowanie Twojego profilu na serwerze…
+profile-edit-server-reload = Załaduj ponownie profil na serwerze
+profile-edit-server-saving = Zapisywanie profilu na serwerze…
+profile-edit-server-saved = Profil na serwerze został zapisany
+profile-edit-server-reconnect = Połącz się ponownie, aby zapisać profil na serwerze.
+profile-edit-server-invalid = Sprawdź limity znaków i usuń znaki kontrolne. Pseudonim nie może zawierać samych spacji.
+profile-edit-server-discard-title = Odrzucić niezapisane zmiany profilu na serwerze?
+profile-edit-server-discard-detail = Po przełączeniu serwera niezapisane zmiany na bieżącym serwerze zostaną utracone.
+profile-edit-server-discard-confirm = Odrzuć i przełącz
+profile-edit-server-discard-cancel = Kontynuuj edycję
 
 ## crates/ui/src/profiles.rs
 # Context: activity_card
@@ -2135,6 +2147,7 @@ profiles-show-note-only-you = Widoczna tylko dla Ciebie
 profiles-more-menu-copy-webhook-id = Skopiuj identyfikator webhooka
 # Context: more_menu
 profiles-more-menu-edit-friend-nickname = Edytuj pseudonim znajomego
+profiles-more-menu-edit-main-profile = Edytuj profil główny
 # Context: more_menu
 profiles-more-menu-mute = Wycisz
 # Context: more_menu
@@ -2162,6 +2175,7 @@ profiles-show-about-me = O MNIE
 profiles-show-copy-webhook-id = Skopiuj identyfikator webhooka
 # Context: show
 profiles-show-edit-profile = Edytuj profil
+profiles-show-edit-server-profile = Edytuj profil na serwerze
 # Context: show
 profiles-show-loading-profile = Ładowanie profilu…
 # Context: show
@@ -4848,6 +4862,7 @@ spelling-add-to-dictionary = Dodaj do słownika
 spelling-check-spelling = Sprawdzanie pisowni
 # Context: text_menu
 spelling-languages = Języki
+spelling-unavailable = Niedostępne (odznacz i zaznacz ponownie, aby spróbować jeszcze raz)
 # Context: media_box
 forum-composer-attached-files =
     { $count ->
@@ -5007,7 +5022,6 @@ extensions-ui-card-body-details = Szczegóły
 extensions-ui-details-modal-author = Autor
 extensions-ui-details-modal-capabilities = Deklarowane uprawnienia
 extensions-ui-details-modal-disable = Wyłącz rozszerzenie
-extensions-ui-details-modal-enable-to-use-tools = Włącz to rozszerzenie, aby korzystać z jego ustawień i narzędzi.
 extensions-ui-details-modal-license = Licencja
 extensions-ui-details-modal-no-capabilities = Rozszerzenie nie deklaruje żadnych uprawnień.
 extensions-ui-details-modal-no-description = Nie podano opisu.
@@ -5016,8 +5030,33 @@ extensions-ui-details-modal-package-information-and-native-tools = Szczegóły p
 extensions-ui-details-modal-plugin-id = Identyfikator wtyczki
 extensions-ui-details-modal-review-enable = Sprawdź i włącz
 extensions-ui-details-modal-retry-cleanup = Ponów usuwanie danych
-extensions-ui-details-modal-settings-and-tools = Ustawienia i narzędzia
 extensions-ui-details-modal-version = Wersja
+extensions-ui-section-available = Dostępne
+emoji-copy-markup = Kopiuj kod emoji
+attachments-search-image-with = Wyszukaj obraz w
+extensions-ui-settings-title = Ustawienia: { $name }
+extensions-ui-settings-open = Ustawienia
+extensions-ui-settings-loading = Ładowanie ustawień…
+extensions-ui-settings-failed = Nie udało się załadować tych ustawień.
+extensions-ui-settings-retry = Spróbuj ponownie
+extensions-ui-settings-placement = Położenie
+extensions-ui-consent-modal-allowed-count = Przyznano { $granted } z { $total }
+extensions-ui-status-disabled = Nie włączono
+extensions-ui-details-modal-information = Informacje
+extensions-ui-details-modal-size = Rozmiar pobierania
+extensions-ui-details-modal-checksum = SHA-256
+extensions-ui-details-modal-source = Kod źródłowy
+extensions-ui-tag-appearance = Wygląd
+extensions-ui-tag-voice = Głos
+extensions-ui-tag-messages = Wiadomości
+extensions-ui-tag-composer = Pole wiadomości
+extensions-ui-tag-servers = Serwery
+extensions-ui-tag-friends = Znajomi
+extensions-ui-tag-notifications = Powiadomienia
+extensions-ui-tag-activity = Aktywność
+extensions-ui-tag-network = Sieć
+extensions-ui-tag-menus = Menu
+extensions-ui-tag-utility = Narzędzia
 fonts-show-search = Szukaj zainstalowanych czcionek
 fonts-show-loading = Wczytywanie zainstalowanych czcionek…
 fonts-show-no-match = Brak zainstalowanych czcionek pasujących do wyszukiwania.

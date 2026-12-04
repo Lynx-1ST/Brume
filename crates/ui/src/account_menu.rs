@@ -664,6 +664,7 @@ impl MessagingUi {
 					theme.text,
 					egui::Sense::hover(),
 					true,
+					true,
 				);
 				if let Some(profile) = profile {
 					ui.add(
@@ -788,8 +789,8 @@ impl MessagingUi {
 						.button(crate::i18n::translate(
 							"account-menu-account-identity-card-reload-profile",
 						))
-						.clicked() && let Some(own) = state.user.as_ref().map(|user| user.id)
-						&& let Some(command) = state.request_profile(own, None)
+						.clicked()
+						&& let Some(command) = state.load_own_profile()
 					{
 						commands.push(command);
 					}

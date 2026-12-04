@@ -221,7 +221,12 @@ pub(crate) fn image(ctx: &Context, text: &str, size: f32) -> Option<Image<'stati
 	image_cell(ctx, text, lookup(text)?, size)
 }
 
-fn image_cell(ctx: &Context, text: &str, cell: usize, size: f32) -> Option<Image<'static>> {
+pub(crate) fn image_cell(
+	ctx: &Context,
+	text: &str,
+	cell: usize,
+	size: f32,
+) -> Option<Image<'static>> {
 	let service = raster::service(ctx)?;
 	let image = match service.paint(ctx, (cell, raster::edge(ctx, size))) {
 		raster::Lookup::Ready(texture, uv) => Image::new(egui::load::SizedTexture::new(
@@ -270,6 +275,32 @@ pub(crate) fn blank(ctx: &Context, size: f32) -> Image<'static> {
 		texture
 	});
 	Image::new(&texture).fit_to_exact_size(egui::Vec2::splat(size))
+}
+
+/// Message markup for a reaction's emoji: `<:name:id>` for custom emoji (reactions do not
+/// say whether one is animated, so the static form) and the character for standard ones.
+pub(crate) fn reaction_markup(emoji: &model::ReactionEmoji) -> Option<String> {
+	match (emoji.id, emoji.name.as_deref()) {
+		(Some(id), Some(name)) => Some(format!("<:{name}:{}>", id.0)),
+		(None, Some(name)) => Some(name.to_owned()),
+		_ => None,
+	}
+}
+
+/// The `copy_emoji_markup` tweak's context menu on an emoji picker cell: copies `markup`.
+pub(crate) fn copy_markup_menu(response: &egui::Response, markup: &str) {
+	if !crate::interface_tweaks::on(&response.ctx, extensions::InterfaceTweak::CopyEmojiMarkup) {
+		return;
+	}
+	egui::Popup::context_menu(response).show(|ui| {
+		if ui
+			.button(crate::i18n::translate("emoji-copy-markup"))
+			.clicked()
+		{
+			ui.ctx().copy_text(markup.to_owned());
+			ui.close();
+		}
+	});
 }
 
 /// Whether custom emoji markup is the animated `<a:name:id>` form.

@@ -147,6 +147,20 @@ pub struct PlaybackFrame {
 		[Option<Presentation>; client_core::voice::MAX_WATCHED_STREAMS * MAX_SOURCES - 1],
 	// Retiring one source must not discard participant speech or other streams already mixed in.
 	pub(crate) has_call_audio: bool,
+	pub(crate) lead: Lead,
+}
+
+/// Who owns a frame's first millisecond. The transport limiter delays audio by one
+/// block, so that block comes from the previous frame and may belong to another source.
+#[derive(Clone, Debug, Default)]
+pub(crate) enum Lead {
+	/// The same source as the rest of the frame.
+	#[default]
+	Same,
+	/// Call audio, or streams mixed with it, which a rekey never discards.
+	Call,
+	/// One stream on its own, discarded once this tag is no longer current.
+	Stream(Presentation),
 }
 impl PlaybackFrame {
 	/// Call speech survives stream retirement; stream-only PCM needs a current source.
@@ -185,15 +199,16 @@ impl PlaybackFrame {
 			(Some(call), Some(stream)) => {
 				let mut samples = stream.samples;
 				for (out, sample) in samples.iter_mut().zip(call) {
-					*out = (*out + sample).clamp(-1.0, 1.0);
+					*out += sample;
 				}
 				// Call speech is mono, so it belongs in both channels rather than only the left.
 				let right = stream.right.map(|mut right| {
 					for (out, sample) in right.iter_mut().zip(call) {
-						*out = (*out + sample).clamp(-1.0, 1.0);
+						*out += sample;
 					}
 					right
 				});
+				// Sums may exceed full scale; the transport limiter bounds them before playback.
 				Some(Self {
 					samples,
 					right,
@@ -201,6 +216,7 @@ impl PlaybackFrame {
 					presentation: stream.presentation,
 					additional_presentations: stream.additional_presentations,
 					has_call_audio: true,
+					lead: Lead::Same,
 				})
 			}
 			(Some(samples), None) => Some(samples.into()),
@@ -217,6 +233,7 @@ impl From<crate::Frame> for PlaybackFrame {
 			presentation: None,
 			additional_presentations: std::array::from_fn(|_| None),
 			has_call_audio: false,
+			lead: Lead::Same,
 		}
 	}
 }

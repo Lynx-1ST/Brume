@@ -1412,6 +1412,7 @@ mod tests {
 			position: 0,
 			name: "chat".into(),
 			user_limit: None,
+			bitrate: None,
 			slowmode: 0,
 			recipients: vec![],
 			member_list_id: None,

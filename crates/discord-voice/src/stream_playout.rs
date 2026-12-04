@@ -251,6 +251,9 @@ mod tests {
 			PlaybackFrame::mix(None, Some(frame)).is_some(),
 			"retiring the first source must preserve other mixed streams"
 		);
+		// Turning volume to zero fades out one playing frame before flushing on the next tick.
+		let faded = playout.next(&receive, 0, true, false).unwrap();
+		assert_eq!(faded.samples[959], 0.0);
 		assert!(playout.next(&receive, 0, true, false).is_none());
 		assert!(playout.sources.is_empty());
 	}

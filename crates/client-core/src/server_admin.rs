@@ -1012,7 +1012,7 @@ impl State {
 						streaming,
 						suppressed,
 						request_to_speak,
-						member: entry.member.map(Box::new),
+						member: entry.member,
 						request: None,
 						session: None,
 						negotiation_revision: None,

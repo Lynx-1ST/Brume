@@ -273,6 +273,7 @@ impl State {
 					user,
 					status: Some(status),
 					custom_status,
+					status_emoji: None,
 					activities: Vec::new(),
 					clients: Default::default(),
 				})

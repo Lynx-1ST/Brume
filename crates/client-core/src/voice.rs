@@ -2347,6 +2347,8 @@ mod tests {
 				server_deafened: false,
 				video: false,
 				streaming: true,
+				suppressed: false,
+				request_to_speak: false,
 			})
 			.collect();
 		assert!(state.watch_stream(Id(1)).is_none());

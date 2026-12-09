@@ -4708,7 +4708,7 @@ impl Desktop {
 								let request_to_speak = !suppress && is_human;
 								self.state.apply_voice(VoiceEvent::State {
 									guild: Some(guild),
-									member: entry.member.map(Box::new),
+									member: entry.member,
 									server_muted: p.server_muted,
 									server_deafened: p.server_deafened,
 									request: None,

@@ -7275,7 +7275,7 @@ fn resolve_stage_member<'a>(
 	members: &mut Option<MemberIndex<'a>>,
 	entry: &'a RosterEntry,
 ) -> (Option<&'a model::User>, &'a str) {
-	let member = entry.member.as_ref().or_else(|| {
+	let member = entry.member.as_deref().or_else(|| {
 		members
 			.get_or_insert_with(|| MemberIndex::build(state))
 			.get(entry.guild, entry.participant.user)

@@ -1087,7 +1087,7 @@ mod tests {
 			stream.live = Some(Live {
 				context: context(user, token),
 				task: runtime.spawn(std::future::pending()),
-				events: watch::channel(None).1,
+				events: watch::channel(WatchUpdate::default()).1,
 				frames: Arc::new(Mutex::new(Scheduled::default())),
 				wake: Wake::new(&ctx, None),
 			});

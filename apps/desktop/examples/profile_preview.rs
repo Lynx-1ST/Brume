@@ -301,7 +301,7 @@ impl eframe::App for Preview {
 								let request_to_speak = !suppress && is_human;
 								self.state.apply_voice(VoiceEvent::State {
 									guild: Some(guild),
-									member: entry.member.map(Box::new),
+									member: entry.member,
 									server_muted: p.server_muted,
 									server_deafened: p.server_deafened,
 									request: None,
@@ -1492,7 +1492,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 						suppressed,
 						request_to_speak,
 					},
-					member: Some(model::Member {
+					member: Some(Box::new(model::Member {
 						roles: vec![],
 						user: model::User {
 							id: model::Id(id),
@@ -1511,7 +1511,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 						activities: vec![],
 						status_emoji: None,
 						clients: model::ClientPlatforms::default(),
-					}),
+					})),
 				};
 				state.voice.roster = vec![
 					entry(2, "Robin", false, false, false),
@@ -1538,7 +1538,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 					muted: true,
 					deafened: false,
 					camera: false,
-					watching: [None; client_core::voice::MAX_WATCHED_STREAMS],
+					watching: Vec::new(),
 					participants: state.voice.roster.iter().map(|r| r.participant).collect(),
 					error: None,
 					reconnecting: None,

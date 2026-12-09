@@ -270,6 +270,7 @@ fn saved_startup_shows_disconnected_until_the_live_ready_replaces_it() {
 			avatar: Patch::Absent,
 			status: Patch::Value(status.into()),
 			custom_status: Patch::Absent,
+			status_emoji: Patch::Absent,
 			activities: Patch::Absent,
 			clients: Patch::Absent,
 		}])

@@ -8,9 +8,9 @@ use objc2_foundation::{
 };
 use std::{cell::RefCell, sync::Arc};
 
-/// Serein's own mark, rasterized from `assets/brand/serein-mark.svg` as a menu bar template:
+/// Brume's own mark, rasterized from `assets/brand/brume-mark.svg` as a menu bar template:
 /// only its alpha matters, so macOS tints it for light, dark and highlighted menu bars.
-const MARK: &[u8] = include_bytes!("../../../../assets/brand/serein-tray.png");
+const MARK: &[u8] = include_bytes!("../../../../assets/brand/brume-tray.png");
 /// Menu bar images are measured in points; the render is larger so Retina scales stay sharp.
 const MARK_POINTS: f64 = 15.0;
 
@@ -43,7 +43,7 @@ define_class!(
 			self.emit(Event::Quit);
 		}
 
-		#[unsafe(method(restartSerein:))]
+		#[unsafe(method(restartBrume:))]
 		fn restart(&self, _sender: &NSMenuItem) {
 			self.emit(Event::Restart);
 		}
@@ -146,7 +146,7 @@ impl Tray {
 					let action = match event {
 						Event::Show => sel!(showBrume:),
 						Event::Quit => sel!(quitBrume:),
-						Event::Restart => sel!(restartSerein:),
+						Event::Restart => sel!(restartBrume:),
 						Event::ToggleMute => sel!(toggleMute:),
 						Event::ToggleDeafen => sel!(toggleDeafen:),
 						Event::Disconnect => sel!(disconnectCall:),
@@ -201,6 +201,9 @@ impl Tray {
 	}
 
 	pub fn set_voice_state(&self, _state: super::VoiceState) {}
+
+	/// AppKit already tints template menu bar images for light and dark menu bars.
+	pub fn set_light_background(&self, _light: bool) {}
 }
 
 impl Drop for Tray {

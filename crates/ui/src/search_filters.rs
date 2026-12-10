@@ -417,6 +417,7 @@ pub fn without_partial(query: &str) -> &str {
 }
 
 /// Use the typed text as the picked filter's value, keeping completed filters intact.
+#[cfg(test)]
 pub fn insert_filter(query: &str, key: &str) -> String {
 	let (mut filters, text): (Vec<&str>, Vec<&str>) = without_partial(query)
 		.split_whitespace()

@@ -252,10 +252,30 @@ account-menu-label-4-hours = 4시간
 account-menu-label-don-t-clear = 지우지 않음
 # Context: label
 account-menu-label-today = 오늘
+# Context: expire_own_status
+account-menu-presence-dnd-ended = 다른 용무 중이 종료되었습니다
+# Context: presence_menu
+account-menu-presence-duration-1-hour = 1시간 동안
+# Context: presence_menu
+account-menu-presence-duration-15-minutes = 15분 동안
+# Context: presence_menu
+account-menu-presence-duration-24-hours = 24시간 동안
+# Context: presence_menu
+account-menu-presence-duration-3-days = 3일 동안
+# Context: presence_menu
+account-menu-presence-duration-8-hours = 8시간 동안
+# Context: presence_menu
+account-menu-presence-duration-forever = 무기한
 # Context: presence_menu
 account-menu-presence-menu-you-will-appear-offline = 오프라인으로 표시됩니다
 # Context: presence_menu
 account-menu-presence-menu-you-will-not-receive-desktop-notifications = 데스크톱 알림을 받지 않습니다
+# Context: presence_menu
+account-menu-presence-until = { $time }까지
+# Context: presence_menu
+account-menu-presence-until-tomorrow = 내일 { $time }까지
+# Context: presence_menu
+account-menu-presence-until-date = { $date } { $time }까지
 # Context: account_status_row
 account-menu-status-invisible = 오프라인으로 표시
 
@@ -300,7 +320,7 @@ archives-thread-card-started-by = 시작한 사람
 # Context: download_button
 attachments-download-button-a-download-is-already-active = 이미 다운로드가 진행 중입니다
 # Context: download_button
-attachments-download-button-choose-where-to-save-this-file-up-to-100-mib = 이 파일을 저장할 위치 선택 · 최대 100 MiB
+attachments-download-button-choose-where-to-save-this-file-up-to-1-gib = 이 파일을 저장할 위치 선택 · 최대 1 GiB
 # Context: download_button
 attachments-download-button-download = 다운로드
 # Context: download_button
@@ -1113,7 +1133,7 @@ forum-archive-footer-older-archived-posts = 이전 보관 게시물
 # Context: archive_footer
 forum-archive-footer-retry = 다시 시도
 # Context: composer
-forum-composer-add-images-or-files-up-to-10-files-and-500 = 이미지나 파일을 추가하세요. 최대 10개, 총 500 MB까지 가능하며 계정 한도는 더 낮을 수 있습니다.
+forum-composer-add-images-or-files-up-to-10-files-and-1-gb = 이미지나 파일을 추가하세요. 최대 10개, 총 1 GB까지 가능하며 계정 한도는 더 낮을 수 있습니다.
 # Context: composer
 forum-composer-add-images-to-this-post = 이 게시물에 이미지 추가
 # Context: composer
@@ -1643,7 +1663,7 @@ lib-ime-updates-text-cancel-edit = 편집 취소
 # Context: ime_updates_text
 lib-ime-updates-text-cancel-reply = 답장 취소
 # Context: ime_updates_text
-lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = 파일을 선택하거나 끌어놓거나 붙여넣으세요(Ctrl/Cmd/Option+V). 최대 10개, 총 500 MB까지 가능하며 계정 한도는 더 낮을 수 있습니다. 보내기를 누르면 업로드가 시작됩니다.
+lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = 파일을 선택하거나 끌어놓거나 붙여넣으세요(Ctrl/Cmd/Option+V). 최대 10개, 총 1 GB까지 가능하며 계정 한도는 더 낮을 수 있습니다. 보내기를 누르면 업로드가 시작됩니다.
 # Context: ime_updates_text
 lib-ime-updates-text-clear-this-draft = 작성 중인 메시지 지우기
 # Context: ime_updates_text
@@ -1677,7 +1697,7 @@ lib-ime-updates-text-sending-messages-is-unavailable-in-this-conversation-your-d
 # Context: ime_updates_text
 lib-ime-updates-text-the-original-message-was-deleted = 원본 메시지가 삭제되었습니다
 # Context: ime_updates_text
-lib-ime-updates-text-up-to-10-files-500-mb-max-account-limit-applies = 최대 10개 파일 · 최대 500 MB · 계정 한도 적용
+lib-ime-updates-text-up-to-10-files-1-gb-max-account-limit-applies = 최대 10개 파일 · 최대 1 GB · 계정 한도 적용
 # Context: ime_updates_text
 lib-ime-updates-text-view-original = 원본 보기
 # Context: ime_updates_text
@@ -1994,6 +2014,8 @@ post-menu-context-delete-post = 게시물 삭제
 post-menu-context-delete-thread = 스레드 삭제
 # Context: context
 post-menu-context-edit-post = 게시물 편집
+# Context: context
+post-menu-context-edit-tags = 태그 편집
 # Context: context
 post-menu-context-edit-thread = 스레드 편집
 # Context: context
@@ -3996,6 +4018,16 @@ timeline-message-actions-create-thread = 스레드 만들기…
 # Context: message_actions
 timeline-message-actions-delete-message = 메시지 삭제…
 # Context: message_actions
+timeline-message-actions-remove-all-embeds = 모든 임베드 제거
+# Context: message_actions
+timeline-message-actions-remove-embeds-title = 확실합니까?
+# Context: message_actions
+timeline-message-actions-remove-embeds-body = 이 작업은 이 메시지의 모든 임베드를 모든 사람에게서 제거합니다.
+# Context: message_actions
+timeline-message-actions-remove-embeds-shift-note = 임베드를 제거할 때 Shift 키를 길게 누르면 이 확인을 건너뜁니다.
+# Context: message_actions
+timeline-message-actions-remove-embeds-unavailable = 임베드 제거를 사용할 수 없습니다.
+# Context: message_actions
 timeline-message-actions-edit-message = 메시지 편집
 # Context: message_actions
 timeline-message-actions-extensions = 확장 기능
@@ -4160,7 +4192,7 @@ updates-update-settings-the-log-folder-could-not-be-written = 로그 폴더에 �
 # Context: update_settings
 updates-update-settings-timings-stages-and-failures-in-one-local-file-no-account-channel-or = 소요 시간, 단계, 실패 정보를 하나의 로컬 로그 파일에 기록합니다. 계정, 채널, 메시지, 자격 증명 데이터는 기록하지 않으며 업로드하지 않습니다.
 # Context: update_log
-updates-update-log = 업데이트 로그
+updates-update-log-in-this-update = 이 업데이트
 # Context: update_settings
 updates-update-settings-update-checks-are-disabled-in-debug-builds = 디버그 빌드에서는 업데이트 확인이 비활성화됩니다.
 

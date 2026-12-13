@@ -238,15 +238,6 @@ pub fn matching_users<'a>(
 		for member in state.known_members(ch_id) {
 			upsert_member_user(&mut users, &member.user, member.nick.as_deref());
 		}
-		for msg in state.timeline.iter().rev() {
-			let msg_guild = state.channel(msg.channel).and_then(|c| c.guild);
-			if msg.channel == ch_id || (current_guild.is_some() && msg_guild == current_guild) {
-				upsert_member_user(&mut users, &msg.author, None);
-				for user in &msg.mentions {
-					upsert_member_user(&mut users, user, None);
-				}
-			}
-		}
 	}
 	if let Some(list) = &state.members
 		&& (current_guild.is_none() || list.guild == current_guild)
@@ -276,6 +267,17 @@ pub fn matching_users<'a>(
 			&& (current_guild.is_none() || Some(entry.guild) == current_guild)
 		{
 			upsert_member_user(&mut users, &member.user, member.nick.as_deref());
+		}
+	}
+	if let Some(ch_id) = channel_id {
+		for msg in state.timeline.iter().rev() {
+			let msg_guild = state.channel(msg.channel).and_then(|c| c.guild);
+			if msg.channel == ch_id || (current_guild.is_some() && msg_guild == current_guild) {
+				upsert_member_user(&mut users, &msg.author, None);
+				for user in &msg.mentions {
+					upsert_member_user(&mut users, user, None);
+				}
+			}
 		}
 	}
 
@@ -1055,7 +1057,7 @@ fn user_picker(
 								}
 							}
 						})
-						.take(50)
+						.take(100)
 					{
 						count += 1;
 						let id = user.id.to_string();
@@ -1549,6 +1551,78 @@ mod tests {
 				.id,
 			model::Id(1)
 		);
+	}
+
+	#[test]
+	fn server_members_beyond_the_first_authors_are_searchable() {
+		let channel = model::Id(20);
+		let mut state = super::State {
+			selected: Some(channel),
+			..Default::default()
+		};
+		for id in 1..=100 {
+			let mut message = test_support::message(1000 + id, channel);
+			message.author.id = model::Id(id);
+			message.author.username = (id == 2).then(|| "old_handle".into());
+			state.timeline.insert(message, true, false).unwrap();
+		}
+		let member = |id, username: &str| {
+			let mut user = test_support::message(1, channel).author;
+			user.id = model::Id(id);
+			user.username = Some(username.into());
+			Some(model::MemberSlot::Person(model::Member {
+				user,
+				roles: vec![],
+				nick: None,
+				status: None,
+				custom_status: None,
+				activities: vec![],
+				status_emoji: None,
+				clients: Default::default(),
+			}))
+		};
+		state.members = Some(model::MemberList {
+			guild: None,
+			channel,
+			request: 0,
+			start: 0,
+			slots: vec![
+				member(101, "excluded"),
+				member(2, "robin"),
+				member(3, "quiet"),
+			],
+			total: 3,
+			lazy: false,
+			freshness: model::Freshness::Fresh,
+			groups: vec![],
+			ranges: vec![],
+		});
+		let users = super::users(&state);
+		assert_eq!(
+			users.len(),
+			101,
+			"every timeline author plus the extra member"
+		);
+		assert_eq!(
+			super::matching_users(&state, Some(channel), "@robin")[0]
+				.user
+				.id,
+			model::Id(2)
+		);
+		assert_eq!(
+			super::matching_users(&state, Some(channel), "@quiet")[0]
+				.user
+				.id,
+			model::Id(3)
+		);
+		assert_eq!(
+			super::matching_users(&state, Some(channel), "@excluded")[0]
+				.user
+				.id,
+			model::Id(101),
+			"a member who never authored in this conversation is still searchable"
+		);
+		assert!(super::matching_users(&state, Some(channel), "@old_handle").is_empty());
 	}
 
 	#[test]

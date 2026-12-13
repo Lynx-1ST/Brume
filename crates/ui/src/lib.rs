@@ -674,9 +674,9 @@ pub struct MessagingUi {
 	plugin_interface: Option<std::sync::Arc<interface_ui::PluginInterface>>,
 	/// The chat window channel the plugin interface last opened through selection.
 	interface_chat: Option<Id>,
-	/// The Friends control shows the client's Friends page in place of the plugin layout's
-	/// tree and window.
-	interface_home: bool,
+	/// The page a page control (Friends/Messages) opened in place of the plugin layout's tree
+	/// and window.
+	interface_page: interface_ui::InterfacePage,
 	pub voice_inputs: Vec<(String, String)>,
 	pub voice_outputs: Vec<(String, String)>,
 	pub voice_input: Option<String>,
@@ -758,6 +758,7 @@ pub struct MessagingUi {
 	composer_edit: Option<(Id, Id)>,
 	edit_sent: Option<SubmittedEdit>,
 	deleting: Option<(Id, Id)>,
+	clearing_embeds: Option<(Id, Id)>,
 	ime_active: bool,
 	/// The composer's widget id this frame while it holds focus and could take Escape; the
 	/// one field that may hold focus when Escape returns to the present.
@@ -1000,13 +1001,15 @@ impl MessagingUi {
 
 	/// Returns focused-window mute/deafen presses whose chord is not registered globally.
 	/// `registered_globally` answers per chord, so a focused custom chord still works while
-	/// only the built-in modifier chord is owned by the native registrar.
+	/// only the built-in modifier chord is owned by the native registrar. While a text field has
+	/// focus only chords that cannot type text fire, so the default Ctrl+Shift+M still mutes.
 	pub fn voice_toggle_pressed(
 		&self,
 		ctx: &egui::Context,
 		registered_globally: impl Fn(model::KeybindAction, &model::KeyChord) -> bool,
 	) -> u8 {
-		if !ctx.input(|input| input.raw.focused) {
+		// A row recording a shortcut reads this frame's keys after this runs, so leave them to it.
+		if self.keybind_capture.is_some() || !ctx.input(|input| input.raw.focused) {
 			return 0;
 		}
 		let wants_keyboard = ctx.egui_wants_keyboard_input();
@@ -1017,7 +1020,7 @@ impl MessagingUi {
 				.chords(model::KeybindAction::ToggleMute)
 				.any(|chord| {
 					!registered_globally(model::KeybindAction::ToggleMute, chord)
-						&& (!wants_keyboard || model::keybinds::is_mouse_button(&chord.key))
+						&& (!wants_keyboard || crate::keybinds::works_while_typing(chord))
 						&& crate::keybinds::pressed(input, chord)
 				}) {
 				toggles |= 1;
@@ -1027,7 +1030,7 @@ impl MessagingUi {
 				.chords(model::KeybindAction::ToggleDeafen)
 				.any(|chord| {
 					!registered_globally(model::KeybindAction::ToggleDeafen, chord)
-						&& (!wants_keyboard || model::keybinds::is_mouse_button(&chord.key))
+						&& (!wants_keyboard || crate::keybinds::works_while_typing(chord))
 						&& crate::keybinds::pressed(input, chord)
 				}) {
 				toggles |= 2;
@@ -4295,7 +4298,7 @@ impl MessagingUi {
 					ui.add_space(6.0);
 					ui.label(
 						egui::RichText::new(crate::i18n::translate_if_key(if available {
-							"lib-ime-updates-text-up-to-10-files-500-mb-max-account-limit-applies"
+							"lib-ime-updates-text-up-to-10-files-1-gb-max-account-limit-applies"
 						} else {
 							"lib-ime-updates-text-return-to-an-available-conversation-after-the-current-operation-finishes"
 						}))
@@ -5827,23 +5830,33 @@ impl MessagingUi {
 	/// Replaces the interface a granted plugin asked to show in place of the main panes;
 	/// `None` restores the normal layout.
 	pub fn set_plugin_interface(&mut self, interface: Option<interface_ui::PluginInterface>) {
-		// The Friends page stands in for the plugin's tree and window only while the same
-		// plugin keeps offering its control for the same window: a switched or closed window
-		// (a double-clicked channel, a joined call) takes the pane back, and an interface that
+		// A page stands in for the plugin's tree and window only while the same plugin keeps
+		// offering its control for the same window: a switched or closed window (a
+		// double-clicked channel, a joined call) takes the pane back, and an interface that
 		// drops the control, or another plugin's, must not leave the user on a page they can no
 		// longer close.
-		self.interface_home &= self
-			.plugin_interface
-			.as_deref()
-			.zip(interface.as_ref())
-			.is_some_and(|(previous, next)| {
-				previous.plugin == next.plugin
-					&& previous.tree.window == next.tree.window
-					&& next
-						.tree
-						.controls
-						.contains(&extensions::InterfaceControl::Friends)
-			});
+		let mut friends = false;
+		let mut messages = false;
+		if let Some((previous, next)) = self.plugin_interface.as_deref().zip(interface.as_ref())
+			&& previous.plugin == next.plugin
+			&& previous.tree.window == next.tree.window
+		{
+			friends = next
+				.tree
+				.controls
+				.contains(&extensions::InterfaceControl::Friends);
+			messages = next
+				.tree
+				.controls
+				.contains(&extensions::InterfaceControl::Messages);
+		}
+		self.interface_page = match self.interface_page {
+			interface_ui::InterfacePage::Friends if friends => interface_ui::InterfacePage::Friends,
+			interface_ui::InterfacePage::Messages if messages => {
+				interface_ui::InterfacePage::Messages
+			}
+			_ => interface_ui::InterfacePage::Tree,
+		};
 		if interface.is_none() {
 			self.interface_chat = None;
 		}
@@ -5860,6 +5873,7 @@ impl MessagingUi {
 	pub fn show(&mut self, ui: &mut egui::Ui, state: &mut State) -> Vec<Command> {
 		self.avatars.sync_pass(ui.ctx().cumulative_pass_nr());
 		let commands = self.show_frame(ui, state);
+		self.end_unseen_keybind_capture();
 		self.end_frame_snapshot(ui.ctx());
 		commands
 	}
@@ -5921,16 +5935,7 @@ impl MessagingUi {
 					.any(|event| matches!(event, egui::Event::Text(_) | egui::Event::Paste(_)))
 			});
 		let diagnostics_allowed = |chord: &model::KeyChord| {
-			let function_key = chord
-				.key
-				.strip_prefix('F')
-				.and_then(|number| number.parse::<u8>().ok())
-				.is_some_and(|number| (1..=35).contains(&number));
-			function_key
-				|| chord.modifiers
-					& (model::keybinds::PRIMARY | model::keybinds::CTRL | model::keybinds::ALT)
-					!= 0
-				|| !diagnostics_typing
+			!diagnostics_typing || crate::keybinds::works_while_typing(chord)
 		};
 		if self.keybind_capture.is_none()
 			&& !self.ime_active
@@ -5991,7 +5996,9 @@ impl MessagingUi {
 		commands.extend(state.navigate_after_join());
 		// A chat link to an unloaded thread opens once its bounded channel read admits it.
 		commands.extend(state.resolve_pending_link());
-		if let Some(action) = self.poll_creator.show(ui.ctx(), state, &mut self.avatars)
+		if let Some(action) =
+			self.poll_creator
+				.show(ui.ctx(), state, &mut self.avatars, self.hide_nitro_emojis)
 			&& let Some(command) = state.prepare_poll(None, action)
 		{
 			commands.push(command);
@@ -7011,6 +7018,14 @@ impl MessagingUi {
 				{
 					commands.push(command);
 				}
+				if let Some(pair) = self.timeline.clear_embeds.take() {
+					self.clearing_embeds = Some(pair);
+				}
+				if let Some((channel, message)) = self.timeline.clear_embeds_direct.take()
+					&& let Some(command) = state.prepare_clear_embeds(channel, message)
+				{
+					commands.push(command);
+				}
 				if let Some(id) = self.timeline.remove_preserved.take() {
 					state.discard_preserved_deleted(id);
 				}
@@ -7431,6 +7446,10 @@ impl MessagingUi {
 					self.profile.hide();
 					self.contact_editor.open(user, true, state)
 				}
+				user_menu::Action::RemoveFriend(user) => {
+					self.friend_removal = Some((state.generation, user));
+					None
+				}
 				user_menu::Action::Moderate { guild, user, kind } => {
 					self.profile.hide();
 					self.moderation.open(guild, user, kind, state);
@@ -7616,6 +7635,43 @@ impl MessagingUi {
 					self.deleting = None;
 				}
 				Some(dialog::Choice::Cancelled) => self.deleting = None,
+				None => {}
+			}
+		}
+		if self.clearing_embeds.is_some_and(|(channel, message)| {
+			state.selected != Some(channel) || state.timeline.get(message).is_none()
+		}) {
+			self.clearing_embeds = None;
+		}
+		if let Some((channel, message)) = self.clearing_embeds {
+			let allowed = state.can_clear_embeds(channel, message);
+			let confirm = dialog::Confirm::new(
+				"remove-all-embeds",
+				"timeline-message-actions-remove-embeds-title",
+				"timeline-message-actions-remove-embeds-body",
+			)
+			.danger()
+			.confirm_label("timeline-message-actions-remove-all-embeds")
+			.enabled(allowed);
+			let confirm = if allowed {
+				confirm.note(
+					dialog::Level::Info,
+					"timeline-message-actions-remove-embeds-shift-note",
+				)
+			} else {
+				confirm.note(
+					dialog::Level::Warning,
+					"timeline-message-actions-remove-embeds-unavailable",
+				)
+			};
+			match confirm.show(&ctx) {
+				Some(dialog::Choice::Confirmed) => {
+					if let Some(command) = state.prepare_clear_embeds(channel, message) {
+						commands.push(command);
+					}
+					self.clearing_embeds = None;
+				}
+				Some(dialog::Choice::Cancelled) => self.clearing_embeds = None,
 				None => {}
 			}
 		}
@@ -8244,9 +8300,13 @@ mod composer_tests {
 			action: model::KeybindAction::ToggleMute,
 			chord: model::KeyChord::new("Y", 0),
 		}];
-		let registered = view.keybinds.toggle_mute.clone();
+		let mut registered = view.keybinds.toggle_mute.clone();
 		let ctx = egui::Context::default();
-		let pressed = |key: egui::Key, modifiers: egui::Modifiers, expected: u8| {
+		let pressed = |registered: &model::KeyChord,
+		               typing: bool,
+		               key: egui::Key,
+		               modifiers: egui::Modifiers,
+		               expected: u8| {
 			ctx.run_ui(
 				egui::RawInput {
 					focused: true,
@@ -8260,9 +8320,12 @@ mod composer_tests {
 					..Default::default()
 				},
 				|ui| {
+					if typing {
+						ui.memory_mut(|memory| memory.request_focus(egui::Id::unique("composer")));
+					}
 					assert_eq!(
 						view.voice_toggle_pressed(ui.ctx(), |action, chord| {
-							action == model::KeybindAction::ToggleMute && chord == &registered
+							action == model::KeybindAction::ToggleMute && chord == registered
 						}),
 						expected
 					);
@@ -8270,14 +8333,41 @@ mod composer_tests {
 			)
 			.drop_without_applying_deltas();
 		};
+		let mute = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
 		// The plain custom chord still works while only the built-in chord is global.
-		pressed(egui::Key::Y, egui::Modifiers::NONE, 1);
+		pressed(&registered, false, egui::Key::Y, egui::Modifiers::NONE, 1);
 		// The globally registered chord is left to the native handler.
-		pressed(
-			egui::Key::M,
-			egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
-			0,
-		);
+		pressed(&registered, false, egui::Key::M, mute, 0);
+		// Once the default chord is focused-only, typing in a text field must not swallow it,
+		// as the native registration never did. A plain key still types.
+		registered = model::KeyChord::default();
+		pressed(&registered, true, egui::Key::M, mute, 1);
+		pressed(&registered, true, egui::Key::Y, egui::Modifiers::NONE, 0);
+
+		// While a row records a shortcut, the press belongs to the recorder. This handler runs
+		// first, in the logic pass, so it must neither toggle nor consume the key.
+		view.keybind_capture = Some(crate::keybinds::CaptureTarget::Custom(0));
+		ctx.run_ui(
+			egui::RawInput {
+				focused: true,
+				events: vec![egui::Event::Key {
+					key: egui::Key::M,
+					physical_key: None,
+					pressed: true,
+					repeat: false,
+					modifiers: mute,
+				}],
+				..Default::default()
+			},
+			|ui| {
+				assert_eq!(view.voice_toggle_pressed(ui.ctx(), |_, _| false), 0);
+				assert!(
+					ui.input(|input| input.key_pressed(egui::Key::M)),
+					"the chord being recorded was consumed before the recorder saw it",
+				);
+			},
+		)
+		.drop_without_applying_deltas();
 	}
 
 	#[test]

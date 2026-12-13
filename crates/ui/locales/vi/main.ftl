@@ -257,10 +257,30 @@ account-menu-label-4-hours = 4 giờ
 account-menu-label-don-t-clear = Không xóa
 # Context: label
 account-menu-label-today = Hôm nay
+# Context: expire_own_status
+account-menu-presence-dnd-ended = Chế độ Đừng làm phiền đã kết thúc
+# Context: presence_menu
+account-menu-presence-duration-1-hour = Trong 1 giờ
+# Context: presence_menu
+account-menu-presence-duration-15-minutes = Trong 15 phút
+# Context: presence_menu
+account-menu-presence-duration-24-hours = Trong 24 giờ
+# Context: presence_menu
+account-menu-presence-duration-3-days = Trong 3 ngày
+# Context: presence_menu
+account-menu-presence-duration-8-hours = Trong 8 giờ
+# Context: presence_menu
+account-menu-presence-duration-forever = Mãi mãi
 # Context: presence_menu
 account-menu-presence-menu-you-will-appear-offline = Bạn sẽ xuất hiện ngoại tuyến
 # Context: presence_menu
 account-menu-presence-menu-you-will-not-receive-desktop-notifications = Bạn sẽ không nhận được thông báo trên màn hình
+# Context: presence_menu
+account-menu-presence-until = Đến { $time }
+# Context: presence_menu
+account-menu-presence-until-tomorrow = Đến { $time } ngày mai
+# Context: presence_menu
+account-menu-presence-until-date = Đến { $time } ngày { $date }
 # Context: account_status_row
 account-menu-status-invisible = Ẩn
 
@@ -305,7 +325,7 @@ archives-thread-card-started-by = Được tạo bởi
 # Context: download_button
 attachments-download-button-a-download-is-already-active = Đang có một tệp được tải xuống
 # Context: download_button
-attachments-download-button-choose-where-to-save-this-file-up-to-100-mib = Chọn nơi lưu tệp này · tối đa 100 MiB
+attachments-download-button-choose-where-to-save-this-file-up-to-1-gib = Chọn nơi lưu tệp này · tối đa 1 GiB
 # Context: download_button
 attachments-download-button-download = Tải xuống
 # Context: download_button
@@ -1196,7 +1216,7 @@ forum-archive-footer-older-archived-posts = Bài viết lưu trữ cũ hơn
 # Context: archive_footer
 forum-archive-footer-retry = Thử lại
 # Context: composer
-forum-composer-add-images-or-files-up-to-10-files-and-500 = Thêm hình ảnh hoặc tệp. Tối đa 10 tệp và tổng dung lượng 500 MB; giới hạn tài khoản có thể thấp hơn.
+forum-composer-add-images-or-files-up-to-10-files-and-1-gb = Thêm hình ảnh hoặc tệp. Tối đa 10 tệp và tổng dung lượng 1 GB; giới hạn tài khoản có thể thấp hơn.
 # Context: composer
 forum-composer-add-images-to-this-post = Thêm hình ảnh vào bài viết này
 # Context: composer
@@ -1726,7 +1746,7 @@ lib-ime-updates-text-cancel-edit = Hủy chỉnh sửa
 # Context: ime_updates_text
 lib-ime-updates-text-cancel-reply = Hủy trả lời
 # Context: ime_updates_text
-lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = Chọn, kéo thả hoặc dán tệp (Ctrl/Cmd/Option+V). Tối đa 10 tệp với tổng dung lượng 500 MB; giới hạn tài khoản có thể thấp hơn. Tệp bắt đầu được tải lên khi bạn gửi tin nhắn.
+lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = Chọn, kéo thả hoặc dán tệp (Ctrl/Cmd/Option+V). Tối đa 10 tệp với tổng dung lượng 1 GB; giới hạn tài khoản có thể thấp hơn. Tệp bắt đầu được tải lên khi bạn gửi tin nhắn.
 # Context: ime_updates_text
 lib-ime-updates-text-clear-this-draft = Xóa bản nháp này
 # Context: ime_updates_text
@@ -1760,7 +1780,7 @@ lib-ime-updates-text-sending-messages-is-unavailable-in-this-conversation-your-d
 # Context: ime_updates_text
 lib-ime-updates-text-the-original-message-was-deleted = Tin nhắn gốc đã bị xóa
 # Context: ime_updates_text
-lib-ime-updates-text-up-to-10-files-500-mb-max-account-limit-applies = Tối đa 10 tệp · Tối đa 500 MB · Áp dụng giới hạn tài khoản
+lib-ime-updates-text-up-to-10-files-1-gb-max-account-limit-applies = Tối đa 10 tệp · Tối đa 1 GB · Áp dụng giới hạn tài khoản
 # Context: ime_updates_text
 lib-ime-updates-text-view-original = Xem bản gốc
 # Context: ime_updates_text
@@ -2077,6 +2097,8 @@ post-menu-context-delete-post = Xóa bài đăng
 post-menu-context-delete-thread = Xóa chủ đề
 # Context: context
 post-menu-context-edit-post = Chỉnh sửa bài đăng
+# Context: context
+post-menu-context-edit-tags = Chỉnh sửa thẻ
 # Context: context
 post-menu-context-edit-thread = Chỉnh sửa chủ đề
 # Context: context
@@ -4096,6 +4118,16 @@ timeline-message-actions-create-thread = Tạo chủ đề…
 # Context: message_actions
 timeline-message-actions-delete-message = Xóa tin nhắn…
 # Context: message_actions
+timeline-message-actions-remove-all-embeds = Xóa tất cả nội dung nhúng
+# Context: message_actions
+timeline-message-actions-remove-embeds-title = Bạn có chắc chắn không?
+# Context: message_actions
+timeline-message-actions-remove-embeds-body = Thao tác này sẽ xóa tất cả nội dung nhúng trong tin nhắn này đối với mọi người.
+# Context: message_actions
+timeline-message-actions-remove-embeds-shift-note = Giữ phím Shift khi xóa nội dung nhúng để bỏ qua xác nhận này.
+# Context: message_actions
+timeline-message-actions-remove-embeds-unavailable = Việc xóa nội dung nhúng hiện không khả dụng.
+# Context: message_actions
 timeline-message-actions-edit-message = Chỉnh sửa tin nhắn
 # Context: message_actions
 timeline-message-actions-extensions = Tiện ích mở rộng
@@ -4264,7 +4296,7 @@ updates-update-settings-the-log-folder-could-not-be-written = Không thể ghi t
 # Context: update_settings
 updates-update-settings-timings-stages-and-failures-in-one-local-file-no-account-channel-or = Lưu nhật ký lỗi trên máy để chẩn đoán. Không ghi nội dung tin nhắn hoặc thông tin đăng nhập.
 # Context: update_log
-updates-update-log = Nhật ký cập nhật
+updates-update-log-in-this-update = Trong bản cập nhật này
 # Context: update_settings
 updates-update-settings-update-checks-are-disabled-in-debug-builds = Kiểm tra cập nhật bị vô hiệu hóa trong bản dựng gỡ lỗi.
 

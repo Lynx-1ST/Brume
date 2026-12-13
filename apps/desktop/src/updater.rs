@@ -545,9 +545,7 @@ fn expected_asset_urls(tag: &str, name: &str) -> [String; 2] {
 fn cached_asset_is_valid(asset: &Asset, tag: &str) -> bool {
 	asset.size > 0
 		&& asset.size <= MAX_DOWNLOAD
-		&& expected_asset_urls(tag, &asset.name)
-			.iter()
-			.any(|expected| asset.browser_download_url == *expected)
+		&& expected_asset_urls(tag, &asset.name).contains(&asset.browser_download_url)
 }
 /// A persisted package is only replayed after passing the same name, URL and
 /// size checks select_release applies to a fresh response.
@@ -980,10 +978,7 @@ fn select_release(
 			return Err("The release asset metadata is invalid.".into());
 		}
 		let expected = expected_asset_urls(&release.tag_name, name);
-		if !expected
-			.iter()
-			.any(|expected| asset.browser_download_url == *expected)
-		{
+		if !expected.contains(&asset.browser_download_url) {
 			return Err("The asset is not from the Brume release repository.".into());
 		}
 		Ok(asset.clone())

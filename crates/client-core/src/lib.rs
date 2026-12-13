@@ -360,6 +360,14 @@ pub enum Command {
 		message: Id,
 		content: String,
 	},
+	/// Remove all embeds from the signed-in user's own message: the existing flags
+	/// OR SUPPRESS_EMBEDS (Edit Message requires echoing every previously set bit).
+	ClearEmbeds {
+		request: u64,
+		channel: Id,
+		message: Id,
+		flags: u64,
+	},
 	Delete {
 		channel: Id,
 		message: Id,
@@ -1348,7 +1356,7 @@ impl State {
 	pub fn upload_limit(&self) -> u64 {
 		const MIB: u64 = 1024 * 1024;
 		match self.premium_type {
-			2 => 500 * MIB,
+			2 => 1024 * MIB,
 			1 | 3 => 50 * MIB,
 			_ => 20 * MIB,
 		}
@@ -2576,6 +2584,16 @@ impl State {
 			return;
 		}
 		if let Command::Edit {
+			channel,
+			message,
+			request,
+			..
+		} = command
+		{
+			self.apply_edit_result(channel, message, request, Err(WRITE_QUEUE_FULL));
+			return;
+		}
+		if let Command::ClearEmbeds {
 			channel,
 			message,
 			request,
@@ -4124,6 +4142,9 @@ impl State {
 						.is_none_or(|at| m.edited_at.is_some_and(|new| new >= at))
 				}) {
 					self.message_actions.observe_content(m.channel, m.id);
+					if m.embeds.is_empty() && m.embeds_suppressed {
+						self.message_actions.observe_embeds(m.channel, m.id);
+					}
 				}
 				self.typing_message(&m);
 				if let Some(post) = self
@@ -4177,11 +4198,17 @@ impl State {
 				result
 			}
 			Event::Patch(mut p) => {
-				if !matches!(p.content, Patch::Absent)
-					&& self.timeline.get(p.id).is_some_and(
-						|old| !matches!(p.edited, Patch::Value(at) if old.edited_at.is_some_and(|old| at < old)),
-					) {
-					self.message_actions.observe_content(p.channel, p.id);
+				if self.timeline.get(p.id).is_some_and(
+					|old| !matches!(p.edited, Patch::Value(at) if old.edited_at.is_some_and(|old| at < old)),
+				) {
+					if !matches!(p.content, Patch::Absent) {
+						self.message_actions.observe_content(p.channel, p.id);
+					}
+					if matches!(&p.embeds, Patch::Value(embeds) if embeds.is_empty())
+						|| matches!(p.embeds_suppressed, Patch::Value(true))
+					{
+						self.message_actions.observe_embeds(p.channel, p.id);
+					}
 				}
 				// A card's cache holds a copy, so an edit must make it read the reply again.
 				if !matches!(p.content, Patch::Absent) || !matches!(p.edited, Patch::Absent) {
@@ -5112,6 +5139,7 @@ impl Event {
 				// walking every command shape. Sends are reported by nonce instead.
 				Self::Rejected(command) => match **command {
 					Command::Edit { .. }
+					| Command::ClearEmbeds { .. }
 					| Command::Delete { .. }
 					| Command::Pin { .. }
 					| Command::MarkRead { .. }

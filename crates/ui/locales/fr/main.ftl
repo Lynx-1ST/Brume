@@ -252,10 +252,30 @@ account-menu-label-4-hours = 4 heures
 account-menu-label-don-t-clear = Ne pas effacer
 # Context: label
 account-menu-label-today = Aujourd'hui
+# Context: expire_own_status
+account-menu-presence-dnd-ended = Ne pas déranger est terminé
+# Context: presence_menu
+account-menu-presence-duration-1-hour = Pendant 1 heure
+# Context: presence_menu
+account-menu-presence-duration-15-minutes = Pendant 15 minutes
+# Context: presence_menu
+account-menu-presence-duration-24-hours = Pendant 24 heures
+# Context: presence_menu
+account-menu-presence-duration-3-days = Pendant 3 jours
+# Context: presence_menu
+account-menu-presence-duration-8-hours = Pendant 8 heures
+# Context: presence_menu
+account-menu-presence-duration-forever = Pour toujours
 # Context: presence_menu
 account-menu-presence-menu-you-will-appear-offline = Vous apparaîtrez hors ligne
 # Context: presence_menu
 account-menu-presence-menu-you-will-not-receive-desktop-notifications = Vous ne recevrez pas de notifications sur le bureau
+# Context: presence_menu
+account-menu-presence-until = Jusqu'à { $time }
+# Context: presence_menu
+account-menu-presence-until-tomorrow = Jusqu'à demain à { $time }
+# Context: presence_menu
+account-menu-presence-until-date = Jusqu'au { $date } à { $time }
 # Context: account_status_row
 account-menu-status-invisible = Invisible
 
@@ -300,7 +320,7 @@ archives-thread-card-started-by = Commencé par
 # Context: download_button
 attachments-download-button-a-download-is-already-active = Un téléchargement est déjà actif
 # Context: download_button
-attachments-download-button-choose-where-to-save-this-file-up-to-100-mib = Choisissez où enregistrer ce fichier · jusqu'à 100 Mo
+attachments-download-button-choose-where-to-save-this-file-up-to-1-gib = Choisissez où enregistrer ce fichier · jusqu'à 1 Go
 # Context: download_button
 attachments-download-button-download = Télécharger
 # Context: download_button
@@ -1142,7 +1162,7 @@ forum-archive-footer-older-archived-posts = Articles archivés plus anciens
 # Context: archive_footer
 forum-archive-footer-retry = Réessayer
 # Context: composer
-forum-composer-add-images-or-files-up-to-10-files-and-500 = Ajoutez des images ou des fichiers. Jusqu'à 10 fichiers et 500 Mo au total ; les limites de compte peuvent être inférieures.
+forum-composer-add-images-or-files-up-to-10-files-and-1-gb = Ajoutez des images ou des fichiers. Jusqu'à 10 fichiers et 1 Go au total ; les limites de compte peuvent être inférieures.
 # Context: composer
 forum-composer-add-images-to-this-post = Ajouter des images à cet article
 # Context: composer
@@ -1672,7 +1692,7 @@ lib-ime-updates-text-cancel-edit = Annuler la modification
 # Context: ime_updates_text
 lib-ime-updates-text-cancel-reply = Annuler la réponse
 # Context: ime_updates_text
-lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = Choisissez, déposez ou collez des fichiers (Ctrl/Cmd/Option+V). Jusqu'à 10 fichiers et 500 Mo au total ; les limites de compte peuvent être inférieures. Envoyer démarre le téléchargement.
+lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = Choisissez, déposez ou collez des fichiers (Ctrl/Cmd/Option+V). Jusqu'à 10 fichiers et 1 Go au total ; les limites de compte peuvent être inférieures. Envoyer démarre le téléchargement.
 # Context: ime_updates_text
 lib-ime-updates-text-clear-this-draft = Effacer ce brouillon
 # Context: ime_updates_text
@@ -1706,7 +1726,7 @@ lib-ime-updates-text-sending-messages-is-unavailable-in-this-conversation-your-d
 # Context: ime_updates_text
 lib-ime-updates-text-the-original-message-was-deleted = Le message d'origine a été supprimé
 # Context: ime_updates_text
-lib-ime-updates-text-up-to-10-files-500-mb-max-account-limit-applies = Jusqu'à 10 fichiers · 500 Mo maximum · Une limite de compte s'applique
+lib-ime-updates-text-up-to-10-files-1-gb-max-account-limit-applies = Jusqu'à 10 fichiers · 1 Go maximum · Une limite de compte s'applique
 # Context: ime_updates_text
 lib-ime-updates-text-view-original = Voir l'original
 # Context: ime_updates_text
@@ -2015,6 +2035,8 @@ post-menu-context-delete-post = Supprimer le message
 post-menu-context-delete-thread = Supprimer le fil de discussion
 # Context: context
 post-menu-context-edit-post = Modifier le message
+# Context: context
+post-menu-context-edit-tags = Modifier les balises
 # Context: context
 post-menu-context-edit-thread = Modifier le fil de discussion
 # Context: context
@@ -4028,6 +4050,16 @@ timeline-message-actions-create-thread = Créer un fil de discussion…
 # Context: message_actions
 timeline-message-actions-delete-message = Supprimer le message…
 # Context: message_actions
+timeline-message-actions-remove-all-embeds = Retirer toutes les intégrations
+# Context: message_actions
+timeline-message-actions-remove-embeds-title = Êtes-vous sûr ?
+# Context: message_actions
+timeline-message-actions-remove-embeds-body = Cela supprimera toutes les intégrations de ce message pour tout le monde.
+# Context: message_actions
+timeline-message-actions-remove-embeds-shift-note = Maintenez la touche Maj enfoncée lors du retrait des intégrations pour ignorer cette confirmation.
+# Context: message_actions
+timeline-message-actions-remove-embeds-unavailable = Le retrait des intégrations n’est pas disponible.
+# Context: message_actions
 timeline-message-actions-edit-message = Modifier le message
 # Context: message_actions
 timeline-message-actions-extensions = Rallonges
@@ -4196,7 +4228,7 @@ updates-update-settings-the-log-folder-could-not-be-written = Impossible d’éc
 # Context: update_settings
 updates-update-settings-timings-stages-and-failures-in-one-local-file-no-account-channel-or = Durées, étapes et échecs dans un seul fichier journal local. Les données de compte, de salon, de message et les identifiants ne sont jamais écrits, et rien n’est envoyé.
 # Context: update_log
-updates-update-log = Journal des mises à jour
+updates-update-log-in-this-update = Dans cette mise à jour
 # Context: update_settings
 updates-update-settings-update-checks-are-disabled-in-debug-builds = Les vérifications de mise à jour sont désactivées dans les versions de débogage.
 

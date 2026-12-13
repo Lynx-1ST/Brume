@@ -252,10 +252,30 @@ account-menu-label-4-hours = 4 horas
 account-menu-label-don-t-clear = Não limpe
 # Context: label
 account-menu-label-today = Hoje
+# Context: expire_own_status
+account-menu-presence-dnd-ended = Não incomodar terminou
+# Context: presence_menu
+account-menu-presence-duration-1-hour = Por 1 hora
+# Context: presence_menu
+account-menu-presence-duration-15-minutes = Por 15 minutos
+# Context: presence_menu
+account-menu-presence-duration-24-hours = Por 24 horas
+# Context: presence_menu
+account-menu-presence-duration-3-days = Por 3 dias
+# Context: presence_menu
+account-menu-presence-duration-8-hours = Por 8 horas
+# Context: presence_menu
+account-menu-presence-duration-forever = Para sempre
 # Context: presence_menu
 account-menu-presence-menu-you-will-appear-offline = Você aparecerá off-line
 # Context: presence_menu
 account-menu-presence-menu-you-will-not-receive-desktop-notifications = Você não receberá notificações na área de trabalho
+# Context: presence_menu
+account-menu-presence-until = Até { $time }
+# Context: presence_menu
+account-menu-presence-until-tomorrow = Até amanhã às { $time }
+# Context: presence_menu
+account-menu-presence-until-date = Até { $date } às { $time }
 # Context: account_status_row
 account-menu-status-invisible = Invisível
 
@@ -300,7 +320,7 @@ archives-thread-card-started-by = Iniciado por
 # Context: download_button
 attachments-download-button-a-download-is-already-active = Um download já está ativo
 # Context: download_button
-attachments-download-button-choose-where-to-save-this-file-up-to-100-mib = Escolha onde salvar este arquivo · até 100 MiB
+attachments-download-button-choose-where-to-save-this-file-up-to-1-gib = Escolha onde salvar este arquivo · até 1 GiB
 # Context: download_button
 attachments-download-button-download = Download
 # Context: download_button
@@ -1142,7 +1162,7 @@ forum-archive-footer-older-archived-posts = Postagens arquivadas mais antigas
 # Context: archive_footer
 forum-archive-footer-retry = Tentar novamente
 # Context: composer
-forum-composer-add-images-or-files-up-to-10-files-and-500 = Adicione imagens ou arquivos. Até 10 arquivos e 500 MB no total; os limites da conta podem ser mais baixos.
+forum-composer-add-images-or-files-up-to-10-files-and-1-gb = Adicione imagens ou arquivos. Até 10 arquivos e 1 GB no total; os limites da conta podem ser mais baixos.
 # Context: composer
 forum-composer-add-images-to-this-post = Adicione imagens a esta postagem
 # Context: composer
@@ -1672,7 +1692,7 @@ lib-ime-updates-text-cancel-edit = Cancelar edição
 # Context: ime_updates_text
 lib-ime-updates-text-cancel-reply = Cancelar resposta
 # Context: ime_updates_text
-lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = Escolha, solte ou cole arquivos (Ctrl/Cmd/Option+V). Até 10 arquivos e 500 MB no total; os limites da conta podem ser mais baixos. Enviar inicia o upload.
+lib-ime-updates-text-choose-drop-or-paste-files-ctrl-cmd-option-v-up = Escolha, solte ou cole arquivos (Ctrl/Cmd/Option+V). Até 10 arquivos e 1 GB no total; os limites da conta podem ser mais baixos. Enviar inicia o upload.
 # Context: ime_updates_text
 lib-ime-updates-text-clear-this-draft = Limpar este rascunho
 # Context: ime_updates_text
@@ -1706,7 +1726,7 @@ lib-ime-updates-text-sending-messages-is-unavailable-in-this-conversation-your-d
 # Context: ime_updates_text
 lib-ime-updates-text-the-original-message-was-deleted = A mensagem original foi excluída
 # Context: ime_updates_text
-lib-ime-updates-text-up-to-10-files-500-mb-max-account-limit-applies = Até 10 arquivos · Máximo de 500 MB · Aplica-se limite de conta
+lib-ime-updates-text-up-to-10-files-1-gb-max-account-limit-applies = Até 10 arquivos · Máximo de 1 GB · Aplica-se limite de conta
 # Context: ime_updates_text
 lib-ime-updates-text-view-original = Ver original
 # Context: ime_updates_text
@@ -2015,6 +2035,8 @@ post-menu-context-delete-post = Excluir postagem
 post-menu-context-delete-thread = Excluir tópico
 # Context: context
 post-menu-context-edit-post = Editar postagem
+# Context: context
+post-menu-context-edit-tags = Editar tags
 # Context: context
 post-menu-context-edit-thread = Editar tópico
 # Context: context
@@ -4028,6 +4050,16 @@ timeline-message-actions-create-thread = Criar tópico…
 # Context: message_actions
 timeline-message-actions-delete-message = Excluir mensagem…
 # Context: message_actions
+timeline-message-actions-remove-all-embeds = Remover todas as incorporações
+# Context: message_actions
+timeline-message-actions-remove-embeds-title = Tem certeza?
+# Context: message_actions
+timeline-message-actions-remove-embeds-body = Isso removerá todas as incorporações desta mensagem para todos.
+# Context: message_actions
+timeline-message-actions-remove-embeds-shift-note = Segure Shift ao limpar as incorporações para ignorar esta confirmação.
+# Context: message_actions
+timeline-message-actions-remove-embeds-unavailable = Remover as incorporações não está disponível.
+# Context: message_actions
 timeline-message-actions-edit-message = Editar mensagem
 # Context: message_actions
 timeline-message-actions-extensions = Extensões
@@ -4196,7 +4228,7 @@ updates-update-settings-the-log-folder-could-not-be-written = Não foi possível
 # Context: update_settings
 updates-update-settings-timings-stages-and-failures-in-one-local-file-no-account-channel-or = Tempos, etapas e falhas em um único arquivo de registro local. Dados de conta, canal, mensagem e credenciais nunca são gravados, e nada é enviado.
 # Context: update_log
-updates-update-log = Registro de atualizações
+updates-update-log-in-this-update = Nesta atualização
 # Context: update_settings
 updates-update-settings-update-checks-are-disabled-in-debug-builds = As verificações de atualização estão desabilitadas em compilações de depuração.
 

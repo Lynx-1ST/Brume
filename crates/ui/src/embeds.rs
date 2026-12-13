@@ -888,9 +888,9 @@ pub fn show(
 	card_surface: crate::design::MessageCardSurface,
 	hide_media_links: bool,
 	hide_link_previews: bool,
-) -> Option<Gif> {
+) -> (Option<Gif>, Option<egui::Rect>) {
 	if message.embeds_suppressed {
-		return None;
+		return (None, None);
 	}
 	let source = crate::mentions::MentionSource {
 		state,
@@ -898,6 +898,7 @@ pub fn show(
 	};
 	let demo = state.demo;
 	let mut favorite_action = None;
+	let mut first_card_rect: Option<egui::Rect> = None;
 	let mut index = 0;
 	while index < message.embeds.len() {
 		let count = gallery_len(&message.embeds[index..]);
@@ -918,6 +919,9 @@ pub fn show(
 		ui.push_id(("embed", index), |ui| {
 			if count > 1 && inline_image(embed).is_some() {
 				gallery(ui, group, images, message.id, download, demo);
+				if first_card_rect.is_none() {
+					first_card_rect = Some(ui.min_rect());
+				}
 				if let Some(url) = &source_url {
 					link(
 						ui,
@@ -946,6 +950,9 @@ pub fn show(
 					),
 					demo,
 				);
+				if first_card_rect.is_none() {
+					first_card_rect = Some(painted.rect);
+				}
 				let response =
 					ui.interact(painted.rect, painted.id.with("media"), egui::Sense::click());
 				response.widget_info(|| {
@@ -1340,6 +1347,9 @@ pub fn show(
 							}
 						});
 				});
+			if first_card_rect.is_none() {
+				first_card_rect = Some(frame.response.rect);
+			}
 			ui.painter().line_segment(
 				[
 					frame.response.rect.left_top() + egui::vec2(1.5, 5.0),
@@ -1351,7 +1361,7 @@ pub fn show(
 		});
 		index += count;
 	}
-	favorite_action
+	(favorite_action, first_card_rect)
 }
 pub fn estimated_height(embeds: &[Embed]) -> f32 {
 	let mut height = 0.0;
@@ -2179,6 +2189,7 @@ mod tests {
 									hide_media_links,
 									false,
 								)
+								.0
 								.is_none()
 							);
 						},

@@ -119,6 +119,7 @@ channel-pill-forum = Diễn đàn
 channel-pill-post = Bài đăng
 channel-pill-message = Tin nhắn
 reload-history = Tải lại lịch sử
+jump-to-first-message = Chuyển đến tin nhắn đầu tiên
 in-a-call = Đang trong cuộc gọi
 members-description = Mọi người có quyền truy cập vào cuộc trò chuyện này.
 choose-conversation-people = Chọn cuộc trò chuyện để xem danh sách thành viên.
@@ -203,6 +204,8 @@ account-badge-verified-bot-description = Tài khoản bot đã được xác min
 account-badge-webhook = WEBHOOK
 # Context: name
 account-badge-webhook-description = Tin nhắn được gửi qua webhook
+owner-badge-server = Chủ sở hữu máy chủ
+owner-badge-group-dm = Chủ sở hữu nhóm DM
 
 ## crates/ui/src/account_menu.rs
 # Context: account_identity_card
@@ -2512,6 +2515,8 @@ screen-live-stream-settings = Cài đặt buổi phát
 screen-live-apply = Áp dụng
 # Context: show
 screen-show-share-your-screen = Chia sẻ màn hình của bạn
+# Context: show
+screen-show-previous-screen-share-is-still-closing = Chia sẻ màn hình trước đó vẫn đang đóng.
 # Context: source_list
 screen-source-list-no-screens-or-windows-are-available-yet = Chưa có màn hình hoặc cửa sổ nào.
 
@@ -3829,6 +3834,12 @@ settings-image-cache-days =
 ## crates/ui/src/slash_commands.rs
 # Context: argument
 slash-commands-argument-attachment-arguments-are-not-supported-yet = Đối số đính kèm chưa được hỗ trợ.
+slash-commands-argument-choose-files = Chọn tệp
+slash-commands-argument-file-optional = Tùy chọn
+slash-commands-argument-remove-file = Xóa tệp
+timeline-message-actions-apps = Ứng dụng
+user-menu-contents-apps = Ứng dụng
+slash-commands-argument-choose-file = Chọn tệp để đính kèm.
 # Context: argument
 slash-commands-argument-choose = Chọn…
 # Context: argument
@@ -4963,7 +4974,40 @@ screen-macos-system-picker-kind = Bộ chọn nội dung hệ thống
 member-in-voice = Đang trong kênh thoại
 settings-chat-box = Hộp trò chuyện
 settings-convert-emoticons = Tự động chuyển biểu cảm bằng ký tự thành biểu tượng cảm xúc
-settings-convert-emoticons-description = Tự đổi biểu cảm như :) thành 🙂 khi gửi tin nhắn.
+settings-convert-emoticons-description = Tự đổi các biểu cảm độc lập như :) thành 🙂 khi gửi hoặc chỉnh sửa tin nhắn. Mã và liên kết vẫn giữ nguyên.
+settings-send-timestamps = Chuyển giờ thành dấu thời gian khi gửi
+settings-send-timestamps-description = Thời gian đứng riêng như 14:30 hoặc 2:30pm sẽ trở thành dấu thời gian Discord cho lần xuất hiện tiếp theo theo giờ địa phương của bạn. Thời gian trong mã, liên kết và dấu thời gian có sẵn vẫn giữ nguyên.
+composer-replacements-too-large = Quy tắc thay thế sẽ khiến tin nhắn này quá lớn nên đã không được áp dụng.
+composer-rewrite-too-long = Văn bản đã viết lại vượt quá giới hạn { $limit } ký tự, nên văn bản gốc vẫn giữ nguyên.
+composer-replacements-removed-all-text = Các quy tắc thay thế của bạn đã xóa toàn bộ văn bản tin nhắn, nên văn bản gốc vẫn giữ nguyên.
+settings-text-replace-budget = Tổng dung lượng thay thế giới hạn ở 2048 byte; thay đổi cuối cùng đã không được giữ lại.
+settings-text-replace-control-chars = Quy tắc không được chứa ký tự điều khiển như Tab; thay đổi cuối cùng đã không được giữ lại.
+settings-unindent-code-blocks = Xóa thụt lề chung khỏi khối mã khi gửi
+settings-unindent-code-blocks-description = Khối mã có rào chắn sẽ bỏ phần thụt lề chung của mọi dòng không trống, để mã dán vào bắt đầu sát lề trái. Thụt lề tương đối bên trong vẫn được giữ lại.
+settings-text-replace = Thay thế văn bản
+settings-text-replace-description = Quy tắc chạy theo thứ tự trên tin nhắn gửi đi, ngoài khối mã. Khớp là văn bản nguyên văn, không phải mẫu tìm kiếm. Tối đa 32 quy tắc.
+settings-text-replace-on-edits = Áp dụng thay thế khi chỉnh sửa
+settings-text-replace-on-edits-description = Chạy cả các quy tắc này trên tin nhắn bạn sửa, không chỉ tin nhắn mới.
+settings-text-replace-empty = Chưa có quy tắc thay thế nào. Hãy thêm một quy tắc để viết lại văn bản khi gửi.
+settings-text-replace-find = Tìm
+settings-text-replace-with = Thay bằng
+settings-text-replace-whole-word = Toàn bộ từ
+settings-text-replace-move-up = Chuyển quy tắc lên
+settings-text-replace-move-down = Chuyển quy tắc xuống
+settings-text-replace-delete = Xóa quy tắc
+settings-text-replace-add = Thêm quy tắc thay thế
+settings-message-authors = Tác giả tin nhắn
+settings-username-display = Tên người dùng ở dòng tác giả
+settings-username-display-description = Hiện tên người dùng tài khoản bên cạnh tên hiển thị, hoặc thay thế tên hiển thị, ở tiêu đề tin nhắn.
+settings-username-off = Tắt
+settings-username-beside = Bên cạnh tên
+settings-username-replace = Thay cho tên
+settings-show-device-indicator = Hiện biểu tượng thiết bị
+settings-show-device-indicator-description = Hiện biểu tượng máy tính, di động, web hoặc VR bên cạnh tên trong danh sách thành viên, tin nhắn trực tiếp và tiêu đề tin nhắn, từ trạng thái đã nhận.
+platform-desktop = Máy tính
+platform-mobile = Di động
+platform-web = Web
+platform-vr = Kính VR
 settings-preload-on-hover = Tải trước khi di chuột
 settings-preload-on-hover-description = Tải trước cuộc trò chuyện, hồ sơ và GIF khi di chuột lên để mở nhanh hơn.
 settings-auto-idle = Tự chuyển sang Vắng mặt
@@ -6479,6 +6523,7 @@ guild-tag-loading = Đang tải thông tin máy chủ…
 guild-tag-open-server = Mở máy chủ
 guild-tag-retry = Thử lại
 guild-tag-online = { $count } trực tuyến
+member-total-count = { $count } thành viên
 guild-tag-members = Thành viên: { $count }
 guild-tag-close = Đóng thông tin máy chủ
 guild-tag-click-hint = Nhấp để xem thông tin máy chủ

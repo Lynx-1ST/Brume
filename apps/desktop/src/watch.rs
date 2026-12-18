@@ -7,7 +7,7 @@ use discord_voice::{Identity, Status};
 use eframe::egui;
 use model::Id;
 use std::{
-	sync::{Arc, Mutex},
+	sync::{Arc, Mutex, OnceLock},
 	time::{Duration, Instant},
 };
 use tokio::{runtime::Runtime, sync::watch, task::JoinHandle};
@@ -334,6 +334,7 @@ struct Pending {
 	context: Context,
 	user: Id,
 	peer: Option<Id>,
+	stage: bool,
 	session: Zeroizing<String>,
 	identity: Arc<Identity>,
 	audio: Option<std::sync::mpsc::SyncSender<discord_voice::PlaybackFrame>>,
@@ -353,13 +354,21 @@ struct WatchUpdate {
 	first_secured_at: Option<Instant>,
 }
 impl WatchUpdate {
-	fn update_status(&mut self, event: Status, now: Instant) -> bool {
+	fn update_status(
+		&mut self,
+		event: Status,
+		stage: bool,
+		now: Instant,
+	) -> Result<bool, &'static str> {
 		let status = match event {
 			Status::Connecting => "Connecting to the stream…",
 			Status::Discovering => "Checking the stream network…",
 			Status::TransportReady | Status::Securing => "Securing the stream…",
 			Status::WaitingForPeer => "Waiting for the streamer…",
-			Status::Ready { .. } => {
+			Status::Ready { privacy_code } => {
+				if !stage && privacy_code.is_none() {
+					return Err("Discord did not negotiate encrypted stream media");
+				}
 				self.first_secured_at.get_or_insert(now);
 				diagnostics::record(Category::Voice, Level::Debug, "stream_watch_secured");
 				WAITING_FOR_VIDEO
@@ -367,10 +376,10 @@ impl WatchUpdate {
 			Status::RemoteAudio
 			| Status::Speaking(_)
 			| Status::CameraAvailable(_)
-			| Status::Latency(_) => return false,
+			| Status::Latency(_) => return Ok(false),
 		};
 		self.notice = Some(Notice::Status(status));
-		true
+		Ok(true)
 	}
 }
 struct Live {
@@ -791,6 +800,7 @@ impl Stream {
 				context,
 				user: call.user,
 				peer: call.peer,
+				stage: call.stage,
 				session: Zeroizing::new(call.session.to_owned()),
 				identity: call.identity,
 				audio,
@@ -900,11 +910,13 @@ impl Stream {
 		let (token, endpoint) = pending.server.take().ok_or("Missing stream server")?;
 		let session = voice::Secret::new(pending.session.to_string())
 			.map_err(|_| "Invalid stream voice session")?;
+		let stage = pending.stage && pending.peer.is_none();
 		let credentials = voice::VoiceConnection {
 			channel: rtc_channel,
 			guild: Some(rtc_server),
 			user: pending.user,
 			peer: pending.peer,
+			stage,
 			session,
 			token,
 			endpoint,
@@ -920,6 +932,8 @@ impl Stream {
 		let audio = pending.audio;
 		let task = runtime.spawn(async move {
 			let (status_send, status_wake) = (send.clone(), wake.clone());
+			let status_failure = Arc::new(OnceLock::new());
+			let transport_failure = status_failure.clone();
 			let result = discord_voice::watch_stream(
 				credentials,
 				identity,
@@ -928,7 +942,21 @@ impl Stream {
 				audio,
 				move |event| {
 					let now = Instant::now();
-					if status_send.send_if_modified(|update| update.update_status(event, now)) {
+					let mut rejected = None;
+					let changed = status_send.send_if_modified(|update| {
+						match update.update_status(event, stage, now) {
+							Ok(changed) => changed,
+							Err(error) => {
+								rejected = Some(error);
+								false
+							}
+						}
+					});
+					if let Some(error) = rejected {
+						let _ = status_failure.set(error);
+						return Err(());
+					}
+					if changed {
 						status_wake.request_repaint();
 					}
 					Ok(())
@@ -936,6 +964,7 @@ impl Stream {
 			)
 			.await;
 			if let Err(error) = result {
+				let error = transport_failure.get().copied().unwrap_or(error);
 				send.send_modify(|updates| updates.notice = Some(Notice::Failed(error)));
 			}
 			wake.request_repaint();
@@ -1275,14 +1304,19 @@ mod tests {
 		let first = now - FIRST_PICTURE_TIMEOUT;
 		for at in [first, now] {
 			send.send_if_modified(|update| {
-				update.update_status(
-					Status::Ready {
-						privacy_code: "".into(),
-					},
-					at,
-				)
+				update
+					.update_status(
+						Status::Ready {
+							privacy_code: Some("".into()),
+						},
+						false,
+						at,
+					)
+					.unwrap()
 			});
-			send.send_if_modified(|update| update.update_status(Status::Securing, at));
+			send.send_if_modified(|update| {
+				update.update_status(Status::Securing, false, at).unwrap()
+			});
 		}
 		assert_eq!(send.borrow().first_secured_at, Some(first));
 		assert!(
@@ -1444,5 +1478,81 @@ mod tests {
 		assert!(queue.pending.is_empty());
 		assert_eq!(queue.bytes, 0);
 		assert!(queue.latest.as_ref().unwrap().1);
+	}
+
+	#[test]
+	fn stage_watch_propagates_stage_flag_and_accepts_transport_only_ready() {
+		let runtime = tokio::runtime::Builder::new_current_thread()
+			.build()
+			.unwrap();
+		let mut state = test_support::voice_demo_state();
+		state.demo = false;
+		state.channels.push(model::Channel {
+			user_limit: None,
+			bitrate: None,
+			slowmode: 0,
+			id: Id(38),
+			guild: Some(Id(10)),
+			kind: 13,
+			name: "town-hall".into(),
+			last_message: None,
+			parent_id: None,
+			position: 2,
+			recipients: vec![],
+			icon: None,
+			member_list_id: None,
+			tags: None,
+			message_count: None,
+			owner: None,
+		});
+		state.invalidate_navigation();
+		let active = state.voice.active.as_mut().unwrap();
+		active.channel = Id(38);
+		let request = active.request;
+		state.watch_stream(Id(3)).unwrap();
+		let call = crate::screen::Call {
+			generation: state.generation,
+			channel: Id(38),
+			request,
+			user: Id(1),
+			peer: None,
+			stage: state.is_stage_channel(Id(38)),
+			session: "synthetic-session",
+			identity: Identity::generate(),
+		};
+		let mut ui = ui::MessagingUi::default();
+		let ctx = egui::Context::default();
+		let mut watch = Watch::default();
+		assert!(matches!(
+			watch.poll(&runtime, &mut state, &mut ui, &ctx, Some(call), None),
+			Some(Command::Voice(voice::Command::WatchStream { .. }))
+		));
+		assert!(
+			watch
+				.streams
+				.iter()
+				.find(|stream| stream.view.user == Id(3))
+				.unwrap()
+				.pending
+				.as_ref()
+				.unwrap()
+				.stage
+		);
+		let now = Instant::now();
+		let mut update = WatchUpdate::default();
+		assert_eq!(
+			update.update_status(Status::Ready { privacy_code: None }, false, now),
+			Err("Discord did not negotiate encrypted stream media")
+		);
+		assert_eq!(update.first_secured_at, None);
+		assert_eq!(
+			update.update_status(Status::Ready { privacy_code: None }, true, now),
+			Ok(true)
+		);
+		assert_eq!(update.first_secured_at, Some(now));
+		assert!(matches!(
+			update.notice,
+			Some(Notice::Status(WAITING_FOR_VIDEO))
+		));
 	}
 }

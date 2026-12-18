@@ -1558,7 +1558,13 @@ fn recovery_draft(state: &State, channel: model::Id) -> String {
 				.find(|pending| {
 					pending.channel == channel && pending.delivery != Delivery::Confirmed
 				})
-				.map(|pending| pending.content.clone())
+				.map(|pending| {
+					pending
+						.draft_content
+						.as_ref()
+						.unwrap_or(&pending.content)
+						.clone()
+				})
 		})
 		.unwrap_or_default()
 }
@@ -2001,6 +2007,8 @@ impl Desktop {
 			// Synthetic role metadata exercises the same bounded permission mirror as live events.
 			let gradient_roles = std::env::args().any(|arg| arg == "--demo-role-gradients");
 			for guild in state.permissions.guilds.values_mut() {
+				// A visible synthetic member owns the fixture server so the crown is exercised.
+				guild.owner = Some(model::Id(2));
 				if let Some(roles) = &mut guild.roles {
 					if gradient_roles {
 						for role in roles.iter_mut().filter(|role| role.id == model::Id(101)) {
@@ -2231,6 +2239,24 @@ impl Desktop {
 			messaging.hide_title_bar = true;
 			// The demo updater owns the flags, so ask it for its synthetic release.
 			messaging.updates.check_requested = true;
+		}
+		// `--demo-tweaks`: the composer/display tweaks switched on with sample rules,
+		// for before/after captures of Settings > Chat. Synthetic only, like the rest
+		// of `--demo`; the saved preference file is untouched in demo runs.
+		#[cfg(feature = "demo")]
+		if demo && std::env::args().any(|arg| arg == "--demo-tweaks") {
+			messaging.send_time_timestamps = true;
+			messaging.unindent_code_blocks = true;
+			messaging.text_replace_on_edits = true;
+			messaging.text_replace_rules = vec![
+				model::TextReplaceRule::new("btw".into(), "by the way".into()),
+				model::TextReplaceRule {
+					whole_word: true,
+					..model::TextReplaceRule::new("lol".into(), "laughing".into())
+				},
+			];
+			messaging.username_display = model::UsernameDisplay::Beside;
+			messaging.show_device_indicator = true;
 		}
 		// `--demo-toast`: representative semantic colors, so the transient notice layer
 		// can be captured without provoking a real failure.
@@ -2610,6 +2636,7 @@ impl Desktop {
 				sticker: None,
 				channel,
 				content: "Synthetic message the server filter refused".into(),
+				draft_content: None,
 				attachments: Vec::new(),
 				nonce: "demo-blocked".into(),
 				delivery: Delivery::Rejected,
@@ -3464,7 +3491,9 @@ impl Desktop {
 			self.tray_setting.failed = !accepted && !self.fixture_only && !self.state.demo;
 			self.cache_pending += usize::from(accepted);
 		}
-		if self.tray_error.is_some() {
+		// The Dock can reopen a closed window even without a menu bar item.
+		let hide_menu_bar_item = cfg!(target_os = "macos") && !self.tray_setting.enabled;
+		if hide_menu_bar_item || self.tray_error.is_some() {
 			self.tray = None;
 		} else if self.tray.is_none() {
 			let wake = ctx.clone();
@@ -3538,7 +3567,6 @@ impl Desktop {
 		if self.tray_window.hidden && !self.background_available() {
 			self.tray_window.show(ctx);
 		}
-		// The icon remains registered independently of minimize-on-close.
 		self.messaging.tray_status = self
 			.tray_error
 			.unwrap_or_else(|| self.tray_setting.status());
@@ -4049,6 +4077,11 @@ impl Desktop {
 			self.interaction_upload(command);
 			return;
 		}
+		if matches!(&command, Command::Interaction(client_core::interactions::Request {data:client_core::interactions::Data::ApplicationCommand{invocation},..}) if invocation.attachment_count().is_some_and(|count| count > 0))
+		{
+			self.slash_upload(command);
+			return;
+		}
 		if let Command::ServerAdmin {
 			guild,
 			request,
@@ -4448,6 +4481,7 @@ impl Desktop {
 							kind: Patch::Absent,
 							message_count: Patch::Absent,
 							tags: Patch::Absent,
+							owner: Patch::Absent,
 						}),
 					};
 					Event::GroupAction(GroupEvent::Written {
@@ -4818,6 +4852,7 @@ impl Desktop {
 								})
 							}),
 							message_count: Some(0),
+							owner: None,
 						}),
 					}
 				}
@@ -4872,6 +4907,7 @@ impl Desktop {
 							member_list_id: None,
 							tags: None,
 							message_count: None,
+							owner: None,
 						})
 						.collect();
 					Event::Archives {
@@ -5300,6 +5336,7 @@ impl Desktop {
 					channel,
 					message,
 					content,
+					allow_empty: _,
 				} => {
 					let result = self
 						.state
@@ -6888,6 +6925,8 @@ impl eframe::App for Desktop {
 		// Raw focus follows the window even while it is hidden and runs no UI pass.
 		self.hotkeys.set_activity(
 			ctx.input(|input| input.raw.focused),
+			// Only a text field makes a held key typing; a focused button must not end a hold.
+			ctx.text_edit_focused(),
 			self.state.voice.active.is_some(),
 		);
 		self.hotkeys.sync(
@@ -6918,6 +6957,7 @@ impl eframe::App for Desktop {
 			ctx.request_repaint_after(Duration::from_millis(250));
 		}
 		self.poll_interaction_files(ctx);
+		self.poll_slash_files(ctx);
 		self.state.expire_verification();
 		if self.state.verification().is_some() {
 			ctx.request_repaint_after(Duration::from_secs(1));
@@ -7661,6 +7701,7 @@ impl eframe::App for Desktop {
 			interface_size = self.messaging.plugin_interface_size();
 			self.extensions.cancel_stale_message_events(&self.state);
 			self.choose_interaction_files(&ctx);
+			self.choose_slash_files(&ctx);
 			if let Some(command) = self.captcha.sync(
 				&mut self.state,
 				&mut self.messaging,
@@ -7683,7 +7724,7 @@ impl eframe::App for Desktop {
 					ui::AudioCommand::Play(attachment) => {
 						self.audio.volume(player.volume);
 						if let Err(error) = self.audio.start(
-							attachment,
+							*attachment,
 							player.origin,
 							self.runtime.handle(),
 							&ctx,
@@ -7726,7 +7767,7 @@ impl eframe::App for Desktop {
 					player.origin = ui::VideoOrigin::Attachment;
 					player.state = ui::VideoState::Loading;
 					player.seen = true;
-					player.command = Some(ui::VideoCommand::Play(attachment));
+					player.command = Some(ui::VideoCommand::Play(Box::new(attachment)));
 				} else if player.state == ui::VideoState::Playing && player.position > 1.0 {
 					if pause {
 						player.command = Some(ui::VideoCommand::Pause(true));

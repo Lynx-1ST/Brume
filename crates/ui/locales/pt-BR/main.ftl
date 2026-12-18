@@ -114,6 +114,7 @@ channel-pill-forum = Fórum
 channel-pill-post = Postagem
 channel-pill-message = mensagem
 reload-history = Recarregar histórico
+jump-to-first-message = Ir para a primeira mensagem
 in-a-call = Em uma chamada
 members-description = Todos com acesso a esta conversa.
 choose-conversation-people = Escolha uma conversa para ver seu povo.
@@ -198,6 +199,8 @@ account-badge-verified-bot-description = Conta de bot verificada
 account-badge-webhook = WEBHOOK
 # Context: name
 account-badge-webhook-description = Autor do webhook
+owner-badge-server = Proprietário do servidor
+owner-badge-group-dm = Proprietário do grupo
 
 ## crates/ui/src/account_menu.rs
 # Context: account_identity_card
@@ -2440,6 +2443,8 @@ screen-live-stream-settings = Configurações da transmissão
 screen-live-apply = Aplicar
 # Context: show
 screen-show-share-your-screen = Compartilhe sua tela
+# Context: show
+screen-show-previous-screen-share-is-still-closing = O compartilhamento de tela anterior ainda está sendo encerrado.
 # Context: source_list
 screen-source-list-no-screens-or-windows-are-available-yet = Nenhuma tela ou janela está disponível ainda.
 
@@ -3761,6 +3766,12 @@ settings-image-cache-days =
 ## crates/ui/src/slash_commands.rs
 # Context: argument
 slash-commands-argument-attachment-arguments-are-not-supported-yet = Argumentos de anexo ainda não são suportados.
+slash-commands-argument-choose-files = Escolher arquivos
+slash-commands-argument-file-optional = Opcional
+slash-commands-argument-remove-file = Remover arquivo
+timeline-message-actions-apps = Apps
+user-menu-contents-apps = Apps
+slash-commands-argument-choose-file = Escolha um arquivo para anexar.
 # Context: argument
 slash-commands-argument-choose = Escolher…
 # Context: argument
@@ -4914,6 +4925,39 @@ member-in-voice = No chat de voz
 settings-chat-box = Caixa de bate-papo
 settings-convert-emoticons = Converter automaticamente emoticons das suas mensagens em emoji
 settings-convert-emoticons-description = Converte emoticons isolados, como :), em 🙂 ao enviar ou editar mensagens. Código e links não são alterados.
+settings-send-timestamps = Converter horários em carimbos de data/hora ao enviar
+settings-send-timestamps-description = Um horário simples, como 14:30 ou 2:30pm, vira um carimbo de data/hora do Discord para sua próxima ocorrência no seu horário local. Horários em código, links e carimbos existentes ficam como estão.
+composer-replacements-too-large = As substituições tornariam esta mensagem muito grande e não foram aplicadas.
+composer-rewrite-too-long = O texto reescrito excede o limite de { $limit } caracteres, então o texto original foi mantido sem alterações.
+composer-replacements-removed-all-text = Suas substituições removeram todo o texto da mensagem, então o texto original foi mantido sem alterações.
+settings-text-replace-budget = As substituições são limitadas a 2048 bytes no total; a última alteração não foi mantida.
+settings-text-replace-control-chars = As regras não podem conter caracteres de controle como tabulação; a última alteração não foi mantida.
+settings-unindent-code-blocks = Remover o recuo comum dos blocos de código ao enviar
+settings-unindent-code-blocks-description = Blocos de código delimitados perdem o recuo que todas as linhas não vazias compartilham, para que o código colado comece alinhado à esquerda. O recuo relativo interno é mantido.
+settings-text-replace = Substituições de texto
+settings-text-replace-description = As regras são executadas em ordem nas mensagens enviadas, fora do código. A correspondência é texto literal, nunca um padrão. No máximo 32 regras.
+settings-text-replace-on-edits = Aplicar substituições ao editar
+settings-text-replace-on-edits-description = Executar também estas regras nas mensagens editadas, não só nas novas.
+settings-text-replace-empty = Nenhuma substituição ainda. Adicione uma para reescrever o texto enviado.
+settings-text-replace-find = Localizar
+settings-text-replace-with = Substituir
+settings-text-replace-whole-word = Palavra inteira
+settings-text-replace-move-up = Mover regra para cima
+settings-text-replace-move-down = Mover regra para baixo
+settings-text-replace-delete = Excluir regra
+settings-text-replace-add = Adicionar substituição
+settings-message-authors = Autores das mensagens
+settings-username-display = Nome de usuário nos cabeçalhos
+settings-username-display-description = Mostrar o nome de usuário da conta ao lado do nome exibido, ou em seu lugar, nos cabeçalhos das mensagens.
+settings-username-off = Desativado
+settings-username-beside = Ao lado do nome
+settings-username-replace = No lugar do nome
+settings-show-device-indicator = Mostrar ícones de dispositivo
+settings-show-device-indicator-description = Mostrar ícones de desktop, móvel, web ou RV ao lado dos nomes em listas de membros, mensagens diretas e cabeçalhos, a partir da presença já recebida.
+platform-desktop = Computador
+platform-mobile = Móvel
+platform-web = Web
+platform-vr = Óculos de realidade virtual
 settings-preload-on-hover = Pré-carregar ao passar o mouse
 settings-preload-on-hover-description = Carrega uma conversa, um perfil ou o seletor de GIFs enquanto o ponteiro está sobre eles, para que abram na hora. Usa as mesmas solicitações de quando você os abre, no máximo 12 por minuto para cada tipo.
 settings-auto-idle = Ficar ausente quando inativo
@@ -5526,6 +5570,11 @@ guild-tag-loading = Carregando informações do servidor…
 guild-tag-open-server = Abrir servidor
 guild-tag-retry = Tentar novamente
 guild-tag-online = { $count } online
+member-total-count =
+    { $count ->
+        [1] { $count } membro
+       *[other] { $count } membros
+    }
 guild-tag-members = Membros: { $count }
 guild-tag-close = Fechar informações do servidor
 guild-tag-click-hint = Clique para ver informações do servidor

@@ -1718,7 +1718,10 @@ session's confirmed Nitro entitlement for animated or external custom emoji, cho
 the native path when available and the image fallback otherwise. Static custom emoji
 in their own server keep the native path without Nitro. Fallback selection requires
 send permission and does not change reaction eligibility. A single fallback emoji
-uses a named link requesting a lossless 128px preview when embeds are allowed.
+uses a named link requesting a lossless 48px preview when embeds are allowed.
+New emoji links alongside text also request 48px. This size is unofficial and
+the receiving client controls the final layout. Emoji uploads are resized to
+fit within 48px on each axis.
 Multiple items and fallback uploads require attachment permission. Picking
 never sends fallback artwork immediately.
 Discord remains authoritative for actual sends and reactions, including entitlement rejection.
@@ -2156,7 +2159,14 @@ Supported: v1 handshake/READY, SET_ACTIVITY, null or omitted clear, PING/PONG, d
 name/application ID, activity type, status display type (which of name/state/details the member
 list shows; values other than 0-2 are dropped), details/state, timestamps and registered
 large/small artwork.
-The newest active game's update wins, with fallback to another connected game when it clears.
+The newest non-listening RPC activity takes priority over process detection. The newest
+listening RPC activity (type 2) follows it, or appears alone when there is no game. Clearing
+either source leaves the other active. Local listening takes precedence over linked Spotify.
+Custom Rich Presence still replaces detection. Settings and session confirmation track the
+first row. The account panel falls back to received activity in the selected guild. Compact
+rows use listening details as the track title when available, and show the game first when
+both are present. Desktop takes precedence over mobile for the online avatar badge. Secondary listening is omitted if the update exceeds 4 KiB. Simultaneous public
+display on Discord remains unverified.
 Other RPC commands return correlated errors without disconnecting games that subscribe to join
 events. Join/spectate actions, secrets, buttons, party actions and game-provided URLs are omitted.
 Legacy omitted clears and callback subscriptions are verified against Discord's original
@@ -2791,7 +2801,7 @@ components for macOS entries; an executable-name index keeps a full sweep at rou
 and, where this user may query them, full paths; never arguments, environment, memory or open
 files. Detection is polled every ten
 seconds while sharing is on, keeps a running match stable rather than flapping between two
-matches, and always loses to a connected client, which knows more than a process name.
+matches, and yields to a connected non-listening RPC client.
 
 **Invites.** `INVITE_BROWSER` prefills the existing Join a Server dialog and is acknowledged.
 It never joins: the user still confirms the lookup and the join. `GUILD_TEMPLATE_BROWSER`,

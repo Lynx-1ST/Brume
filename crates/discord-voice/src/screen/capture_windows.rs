@@ -467,7 +467,7 @@ fn start_display(
 	monitor: Monitor,
 	frames: SyncSender<RawFrame>,
 	stop: Arc<AtomicBool>,
-	pending: Arc<AtomicBool>,
+	pending: Arc<AtomicUsize>,
 	cancel: Arc<AtomicBool>,
 ) -> Result<Capture, &'static str> {
 	let Some((width, height)) = monitor.dimensions() else {
@@ -554,7 +554,7 @@ fn start_item_checked<T>(
 	item: T,
 	frames: SyncSender<RawFrame>,
 	stop: Arc<AtomicBool>,
-	pending: Arc<AtomicBool>,
+	pending: Arc<AtomicUsize>,
 ) -> Result<Capture, &'static str>
 where
 	T: NativeSource,

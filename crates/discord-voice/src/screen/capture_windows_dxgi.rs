@@ -494,7 +494,7 @@ mod native {
 		ffi::c_void,
 		sync::{
 			Arc,
-			atomic::{AtomicBool, Ordering},
+			atomic::{AtomicBool, AtomicUsize, Ordering},
 			mpsc::{SyncSender, sync_channel},
 		},
 		thread::JoinHandle,
@@ -563,7 +563,7 @@ mod native {
 			target_hmonitor: usize,
 			frames: SyncSender<RawFrame>,
 			capture_stop: Arc<AtomicBool>,
-			pending: Arc<AtomicBool>,
+			pending: Arc<AtomicUsize>,
 			cancel: &AtomicBool,
 		) -> Result<Self, StartError> {
 			if cancel.load(Ordering::Acquire) {
@@ -1128,7 +1128,7 @@ mod native {
 		frames: SyncSender<RawFrame>,
 		capture_stop: Arc<AtomicBool>,
 		local_stop: Arc<AtomicBool>,
-		pending: Arc<AtomicBool>,
+		pending: Arc<AtomicUsize>,
 		init_tx: SyncSender<Result<(), (&'static str, Option<u32>)>>,
 	) {
 		let _com = match ComGuard::init() {
@@ -1181,7 +1181,7 @@ mod native {
 			}
 			if have_desktop {
 				let now = Instant::now();
-				if pending.load(Ordering::Acquire) {
+				if pending.load(Ordering::Acquire) >= 2 {
 					std::thread::sleep(Duration::from_millis(2));
 					continue;
 				}
@@ -1349,7 +1349,7 @@ mod native {
 			if have_desktop && dirty {
 				let now = Instant::now();
 				if now + Duration::from_millis(2) < next_frame
-					|| pending.swap(true, Ordering::AcqRel)
+					|| pending.load(Ordering::Acquire) >= 2
 				{
 					continue;
 				}
@@ -1365,9 +1365,9 @@ mod native {
 						stride: width as usize * 4,
 						data,
 					})
-					.is_err()
+					.is_ok()
 				{
-					pending.store(false, Ordering::Release);
+					pending.fetch_add(1, Ordering::Release);
 				}
 			}
 		}

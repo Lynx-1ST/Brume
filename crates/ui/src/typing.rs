@@ -274,7 +274,6 @@ mod tests {
 				kind: 1,
 				position: 0,
 				name: "Synthetic typing conversation".into(),
-				owner: None,
 				last_message: None,
 				member_list_id: None,
 				tags: None,

@@ -1176,7 +1176,7 @@ impl MessagingUi {
 	/// Live preview, bounded field and footer actions, styled like Discord's dialog.
 	fn custom_status_editor(&mut self, ui: &mut egui::Ui, state: &State) {
 		let colors = design::palette(ui);
-		let (draft, valid, _) = self.custom_status_draft();
+		let (draft, _, _) = self.custom_status_draft();
 		egui::Frame::new()
 			.fill(colors.base)
 			.corner_radius(8)

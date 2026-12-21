@@ -881,7 +881,7 @@ impl VideoUi {
 				ui,
 				screen_rect,
 				id.with("fullscreen"),
-				&screen_label,
+				screen_label,
 				colors.accent,
 				|painter, rect, color| {
 					if fullscreen {

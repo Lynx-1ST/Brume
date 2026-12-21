@@ -120,7 +120,7 @@ impl ForumSettingsUi {
 				let label = if current.is_some() {
 					"polls-creator-change-emoji"
 				} else {
-					"ui-builtin-select-emoji"
+					"forum-settings-select-emoji"
 				};
 				ui.horizontal(|ui| {
 					if let Some((id, name)) = &current {
@@ -397,7 +397,6 @@ impl ForumSettingsUi {
 			dialog::input(
 				ui,
 				egui::TextEdit::singleline(&mut draft.tag.name)
-					.align(egui::Align2::LEFT_CENTER)
 					.hint_text(crate::i18n::translate("forum-settings-tag-editor-question"))
 					.char_limit(TAG_NAME_LIMIT),
 			)
@@ -413,7 +412,7 @@ impl ForumSettingsUi {
 					if draft.tag.emoji_id.is_some() || draft.tag.emoji_name.is_some() {
 						"polls-creator-change-emoji"
 					} else {
-						"ui-builtin-select-emoji"
+						"forum-settings-select-emoji"
 					},
 				) {
 					draft.tag.emoji_id = choice.0;
@@ -526,7 +525,6 @@ impl ForumSettingsUi {
 				ui.set_width(CELL * COLUMNS as f32 + 24.0);
 				ui.add(
 					egui::TextEdit::singleline(&mut self.query)
-						.align(egui::Align2::LEFT_CENTER)
 						.hint_text(crate::i18n::translate(
 							"forum-settings-chooser-search-emoji",
 						))

@@ -1242,7 +1242,6 @@ impl MessagingUi {
 					);
 					ui.add(
 						egui::TextEdit::singleline(&mut self.account_menu.draft)
-							.align(egui::Align2::LEFT_CENTER)
 							.id_salt(("account-custom-status", state.generation))
 							.hint_text(crate::i18n::translate(
 								"account-menu-custom-status-editor-what-s-on-your-mind",
@@ -1254,6 +1253,7 @@ impl MessagingUi {
 				});
 			});
 		input_frame.response.labelled_by(label.id);
+		let (_, valid, _) = self.custom_status_draft();
 		ui.add_space(4.0);
 		// A bounded row: a bare right-to-left layout here takes the dialog's whole remaining
 		// height and the size never settles.

@@ -269,6 +269,18 @@ impl State {
 					self.remember_voice_member(request.guild, member);
 				}
 				if request.slot == 1 {
+					// Only a lookup issued after the unconfirmed write may reconcile it;
+					// an older in-flight result can predate the save.
+					let fresh = request.nonce > self.nickname_reconcile_after;
+					if fresh {
+						for member in &rows {
+							// A fresh author lookup reconciles an unconfirmed write for that member,
+							// so nickname-only moderators (who cannot load the settings page) can
+							// edit again after checking the current nickname.
+							self.server_admin
+								.reconcile_nickname(request.guild, member.user.id);
+						}
+					}
 					let memberships: std::collections::BTreeMap<Id, (&[Id], Option<&str>)> = rows
 						.iter()
 						.map(|member| {

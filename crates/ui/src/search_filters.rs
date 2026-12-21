@@ -625,18 +625,18 @@ pub fn wire(query: &str, state: &State, labels: &Labels) -> Result<String, &'sta
 		let next = match normalized_key {
 			"from" | "mentions" => user_id(value, state, labels)
 				.map(|id| format!("{normalized_key}:{id}"))
-				.ok_or("Choose a user from the suggestions.")?,
+				.ok_or("search-filters-error-choose-user")?,
 			"in" if guild(state).is_some() => channel_id(value, state, labels)
 				.map(|id| format!("in:{id}"))
-				.ok_or("Choose a channel from the suggestions.")?,
+				.ok_or("search-filters-error-choose-channel")?,
 			"before" | "after" => date_picker::parse_date(value)
 				.and_then(date_picker::day_start)
 				.map(|id| format!("{normalized_key}_id:{id}"))
-				.ok_or("Enter dates as YYYY-MM-DD, after January 1, 2015.")?,
+				.ok_or("search-filters-error-date")?,
 			"during" => date_picker::parse_date(value)
 				.and_then(date_picker::during_bounds)
 				.map(|(after, before)| format!("after_id:{after} before_id:{before}"))
-				.ok_or("Enter dates as YYYY-MM-DD, after January 1, 2015.")?,
+				.ok_or("search-filters-error-date")?,
 			_ => format!("{normalized_key}:{value}"),
 		};
 		changed |= next != token;
@@ -996,14 +996,9 @@ fn user_picker(
 			&crate::i18n::translate("search-filters-user-picker-choose-a-user"),
 		))
 		.show_ui(ui, |ui| {
-			ui.add(
-				egui::TextEdit::singleline(needle)
-					.align(egui::Align2::LEFT_CENTER)
-					.char_limit(64)
-					.hint_text(crate::i18n::translate(
-						"search-filters-user-picker-search-users",
-					)),
-			);
+			ui.add(egui::TextEdit::singleline(needle).char_limit(64).hint_text(
+				crate::i18n::translate("search-filters-user-picker-search-users"),
+			));
 			let mut count = 0;
 			let needle_trimmed = needle.trim();
 			let at_only = needle_trimmed.starts_with('@');
@@ -1107,14 +1102,9 @@ fn channel_picker(
 			&crate::i18n::translate("search-filters-channel-picker-choose-a-channel"),
 		))
 		.show_ui(ui, |ui| {
-			ui.add(
-				egui::TextEdit::singleline(needle)
-					.align(egui::Align2::LEFT_CENTER)
-					.char_limit(64)
-					.hint_text(crate::i18n::translate(
-						"search-filters-channel-picker-search-channels",
-					)),
-			);
+			ui.add(egui::TextEdit::singleline(needle).char_limit(64).hint_text(
+				crate::i18n::translate("search-filters-channel-picker-search-channels"),
+			));
 			let needle = needle.to_lowercase();
 			let mut count = 0;
 			egui::ScrollArea::vertical()
@@ -1224,7 +1214,7 @@ impl Draft {
 					ui.visuals_mut().widgets.inactive.weak_bg_fill = colors.base;
 					ui.visuals_mut().widgets.inactive.bg_stroke =
 						egui::Stroke::new(1.0, colors.border);
-					heading(ui, "From", "Sent by any of the selected users");
+					heading(ui, "emoji-details-show-from", "search-filter-from-help");
 					user_picker(
 						ui,
 						state,
@@ -1237,11 +1227,11 @@ impl Draft {
 					);
 					ui.add_space(22.0);
 					if !channels.is_empty() {
-						heading(ui, "In", "Sent in any of the selected channels");
+						heading(ui, "search-filter-in", "search-filter-in-help");
 						channel_picker(ui, state, &mut self.query, &mut self.in_search, &channels);
 						ui.add_space(22.0);
 					}
-					heading(ui, "Has", "Includes any of the selected types of data");
+					heading(ui, "search-filter-has", "search-filter-has-help");
 					choices(
 						ui,
 						&mut self.query,
@@ -1258,7 +1248,7 @@ impl Draft {
 						true,
 					);
 					ui.add_space(22.0);
-					heading(ui, "Mentions", "Mentions any of the selected users");
+					heading(ui, "search-filter-mentions", "search-filter-mentions-help");
 					user_picker(
 						ui,
 						state,
@@ -1277,8 +1267,8 @@ impl Draft {
 					ui.add_space(22.0);
 					heading(
 						ui,
-						"Author Type",
-						"Sent by any of the selected types of author",
+						"search-filter-author-type",
+						"search-filter-author-type-help",
 					);
 					choices(
 						ui,
@@ -1293,7 +1283,11 @@ impl Draft {
 						true,
 					);
 					ui.add_space(22.0);
-					heading(ui, "Pinned", "If the message is pinned or not");
+					heading(
+						ui,
+						"channel-list-heading-pinned",
+						"search-filter-pinned-help",
+					);
 					choices(
 						ui,
 						&mut self.query,

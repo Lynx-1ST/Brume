@@ -943,7 +943,10 @@ impl Menu {
 				(0, 0, 0),
 				Candidate::Channel {
 					id,
-					name: format!("Unknown channel ({id})"),
+					name: crate::i18n::translate_args(
+						"mentions-unknown-channel",
+						&[("id", &id.to_string())],
+					),
 				},
 			));
 		}
@@ -1189,9 +1192,11 @@ fn row(
 	);
 	let text_left = icon.right() + 10.0;
 	let source = match candidate {
-		Candidate::Custom { server, .. } => Some(server.as_str()),
-		Candidate::Role { .. } => Some("Role"),
-		Candidate::User { user, name } if name != &user.name => Some(user.name.as_str()),
+		Candidate::Custom { server, .. } => Some(std::borrow::Cow::from(server.as_str())),
+		Candidate::Role { .. } => Some(crate::i18n::translate("role").into()),
+		Candidate::User { user, name } if name != &user.name => {
+			Some(std::borrow::Cow::from(user.name.as_str()))
+		}
 		_ => None,
 	};
 	let primary = match candidate {
@@ -1332,10 +1337,15 @@ fn row(
 				Candidate::Game(game) => format!("{}, game", game.name),
 				Candidate::User { name, .. } => name.clone(),
 				Candidate::Mass { name } => format!("@{name}"),
-				Candidate::Role { name, .. } => format!("@{name}, role"),
+				Candidate::Role { name, .. } => {
+					crate::i18n::translate_args("mentions-role-label", &[("name", name)])
+				}
 				Candidate::Channel { name, .. } => name.clone(),
 				Candidate::Unicode { code, .. } => (*code).to_owned(),
-				Candidate::Custom { name, server, .. } => format!("{name} from {server}"),
+				Candidate::Custom { name, server, .. } => crate::i18n::translate_args(
+					"mentions-emoji-from-server",
+					&[("name", name), ("server", server)],
+				),
 			},
 		)
 	});
@@ -1750,6 +1760,9 @@ mod tests {
 				name: model::Patch::Value("Longer foreign server name".into()),
 				icon: model::Patch::Value("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()),
 				default_message_notifications: model::Patch::Absent,
+				premium_tier: model::Patch::Absent,
+				premium_subscription_count: model::Patch::Absent,
+				premium_progress_bar_enabled: model::Patch::Absent,
 			}),
 		});
 		assert_ne!(fingerprints(&state)[2], before[2]);
@@ -2064,6 +2077,9 @@ mod tests {
 					id: Id(id),
 					name: format!("Source{id}"),
 					icon: None,
+					premium_tier: None,
+					premium_subscription_count: None,
+					premium_progress_bar_enabled: None,
 					emojis: Some(
 						(1..=300)
 							.map(|index| model::CustomEmoji {
@@ -2177,6 +2193,9 @@ mod tests {
 					id: guild,
 					name: "Synthetic guild".into(),
 					icon: None,
+					premium_tier: None,
+					premium_subscription_count: None,
+					premium_progress_bar_enabled: None,
 					emojis: None,
 				});
 				state
@@ -2546,6 +2565,9 @@ mod tests {
 			id: Id(9),
 			name: "Guild".into(),
 			icon: None,
+			premium_tier: None,
+			premium_subscription_count: None,
+			premium_progress_bar_enabled: None,
 			emojis: Some(vec![
 				model::CustomEmoji {
 					id: Id(9001),

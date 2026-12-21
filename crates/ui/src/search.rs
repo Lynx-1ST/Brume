@@ -291,7 +291,6 @@ impl SearchUi {
 					hint_job.wrap = egui::text::TextWrapping::truncate_at_width(hint_max_width);
 					let hint = egui::WidgetText::from(ui.painter().layout_job(hint_job));
 					let output = egui::TextEdit::singleline(&mut self.query)
-						.align(egui::Align2::LEFT_CENTER)
 						// The header moves between panels when results/member lists open.
 						.id(egui::Id::unique("conversation-search-query"))
 						.return_key(None)
@@ -1723,7 +1722,6 @@ impl SearchUi {
 				let input = ui
 					.add(
 						egui::TextEdit::singleline(&mut self.page_input)
-							.align(egui::Align2::LEFT_CENTER)
 							.id_salt("search-page-number")
 							.desired_width(40.0)
 							.char_limit(3),
@@ -2067,7 +2065,8 @@ impl SearchUi {
 									ui.with_layout(
 										egui::Layout::right_to_left(egui::Align::Center),
 										|ui| {
-											let mut jump = Chip::text("Jump");
+											let jump_label = crate::i18n::translate("search-jump");
+											let mut jump = Chip::text(&jump_label);
 											jump.height = 24.0;
 											if chip(ui, jump).clicked() {
 												*target = Some(hit.id);

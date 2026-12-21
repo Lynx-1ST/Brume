@@ -25,6 +25,7 @@ fn state() -> State {
 			tags: None,
 			message_count: None,
 			last_message: None,
+			owner: None,
 		}],
 		..State::default()
 	}
@@ -212,9 +213,10 @@ fn search_header_filter_click_and_enter_work_in_the_conversation() {
 		draw(&mut view, &mut state, vec![]);
 	}
 	let (_, labels) = draw(&mut view, &mut state, vec![]);
+	let pill_hint = search::scope_hint(&state);
 	let pill = labels
 		.iter()
-		.find(|(text, _)| text == "Search")
+		.find(|(text, _)| text == &pill_hint || text.starts_with("Search "))
 		.expect("header search pill")
 		.1
 		.center();

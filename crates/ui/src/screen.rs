@@ -41,6 +41,8 @@ pub struct ScreenUi {
 	pub refresh_requested: bool,
 	pub request: Option<Request>,
 	pub busy: bool,
+	/// The previous capture worker is still retiring; a new share must wait for it.
+	pub restarting: bool,
 	/// Capture has produced a frame for this device's live share.
 	pub sharing: bool,
 	/// Kept apart from the dialog so later picker changes do not relabel a running share.
@@ -74,6 +76,7 @@ impl Default for ScreenUi {
 			refresh_requested: false,
 			request: None,
 			busy: false,
+			restarting: false,
 			sharing: false,
 			started: None,
 			status: Cow::Borrowed(""),
@@ -149,6 +152,9 @@ impl ScreenUi {
 			self.request = Some(Request::Stop);
 			return;
 		}
+		if self.restarting {
+			return;
+		}
 		self.context = Some((state.generation, call.channel, call.request));
 		self.open = true;
 		self.selected = None;
@@ -158,7 +164,7 @@ impl ScreenUi {
 			self.sources = if cfg!(target_os = "macos") {
 				vec![Source {
 					id: SourceId::SystemPicker,
-					name: "Choose with the macOS system picker".into(),
+					name: crate::i18n::translate("screen-macos-system-picker"),
 					width: 0,
 					height: 0,
 					refresh_hz: 0,
@@ -299,6 +305,7 @@ impl ScreenUi {
 				let allowed = !state.demo
 					&& self.supported
 					&& (!self.busy || self.editing_live)
+					&& !self.restarting
 					&& self.settings().is_some()
 					&& state.voice.active.as_ref().is_some_and(|call| {
 						matches!(call.phase, Phase::Connected | Phase::Waiting)
@@ -606,13 +613,15 @@ impl ScreenUi {
 			);
 			let kind = ui.painter().layout_no_wrap(
 				match source.id {
-					SourceId::Display(_) | SourceId::X11Desktop => "Screen".to_owned(),
-					SourceId::Window(_) => "Window".to_owned(),
+					SourceId::Display(_) | SourceId::X11Desktop => {
+						crate::i18n::translate("screen-source-kind-screen")
+					}
+					SourceId::Window(_) => crate::i18n::translate("general-window"),
 					SourceId::SystemPicker => {
 						crate::i18n::translate("screen-macos-system-picker-kind")
 					}
 					#[allow(unreachable_patterns)] // Portal may be absent outside Linux.
-					_ => "System permission dialog".to_owned(),
+					_ => crate::i18n::translate("screen-source-kind-system-dialog"),
 				},
 				egui::FontId::proportional(11.0),
 				colors.muted,
@@ -883,6 +892,20 @@ mod tests {
 		let fitted = full_hd.fitted_to(3440, 1440);
 		assert_eq!((fitted.width, fitted.height), (1920, 804));
 		assert_eq!(bound.fitted_to(0, 0).width, 3840);
+	}
+
+	#[test]
+	fn retiring_share_blocks_new_picker_until_cleanup_finishes() {
+		let state = test_support::voice_demo_state();
+		let mut picker = ScreenUi {
+			restarting: true,
+			..Default::default()
+		};
+		picker.launch(&state);
+		assert!(!picker.open && picker.context.is_none() && picker.request.is_none());
+		picker.restarting = false;
+		picker.launch(&state);
+		assert!(picker.open && picker.context.is_some());
 	}
 
 	#[test]

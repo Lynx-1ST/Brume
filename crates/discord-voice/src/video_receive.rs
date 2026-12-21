@@ -20,6 +20,8 @@ pub(crate) type Lost = Arc<Mutex<Vec<u64>>>;
 pub const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024 + 64 * 1024;
 /// Remote video senders tracked per transport; Discord forwards at most a few at once.
 pub use super::presentation::MAX_SOURCES;
+pub(crate) const VIDEO_SOURCE_BUDGET_EXCEEDED: &str =
+	"Voice channel announces more video sources than supported";
 /// Decoders kept alive at once; each holds reference pictures for one remote user.
 const MAX_DECODERS: usize = 8;
 const QUEUE_BYTES: usize = 16 * 1024 * 1024;
@@ -351,6 +353,10 @@ pub(crate) struct Receivers {
 	rtx: Vec<(u32, u32)>,
 	/// Users whose decoder lost a reference picture; only a keyframe restarts their video.
 	awaiting_keyframe: Vec<u64>,
+	/// Users asked for a keyframe only because their video stalled. Nothing was lost, so
+	/// their predictions keep decoding: gating them would discard every picture after the
+	/// keyframe that should end the stall, and keep the stall alive.
+	refresh: Vec<u64>,
 	/// Depacketizer outcomes since the last `take_stats`, for diagnostics.
 	stats: ReceiveStats,
 }
@@ -432,7 +438,7 @@ impl Receivers {
 			return Ok(());
 		}
 		if self.sources.len() >= MAX_SOURCES {
-			return Err("Voice channel announces more video sources than supported");
+			return Err(VIDEO_SOURCE_BUDGET_EXCEEDED);
 		}
 		self.sources.push((ssrc, user, Source::default()));
 		self.require_keyframe(user);
@@ -440,12 +446,6 @@ impl Receivers {
 	}
 	pub fn remove(&mut self, user: u64) {
 		self.retain_user_sources(user, &[]);
-	}
-	pub fn retain(&mut self, mut keep: impl FnMut(u64) -> bool) {
-		self.sources.retain(|(_, owner, _)| keep(*owner));
-		self.rtx
-			.retain(|(_, media)| self.sources.iter().any(|(ssrc, _, _)| ssrc == media));
-		self.awaiting_keyframe.retain(|u| keep(*u));
 	}
 	/// Reconcile a complete stream announcement without resetting unchanged assemblers.
 	pub fn retain_user_sources(&mut self, user: u64, keep: &[u32]) {
@@ -455,6 +455,7 @@ impl Receivers {
 			.retain(|(_, media)| self.sources.iter().any(|(ssrc, _, _)| ssrc == media));
 		if !self.sources.iter().any(|(_, owner, _)| *owner == user) {
 			self.awaiting_keyframe.retain(|u| *u != user);
+			self.refresh.retain(|u| *u != user);
 		}
 	}
 	pub fn announce_rtx(&mut self, media: u32, rtx: u32) -> Result<(), &'static str> {
@@ -505,13 +506,22 @@ impl Receivers {
 	/// Recover the source actually receiving media, falling back to announcement order
 	/// before the first packet. Announced but idle simulcast layers need no refresh.
 	pub fn keyframe_requests(&self) -> impl Iterator<Item = u32> + '_ {
-		self.awaiting_keyframe.iter().filter_map(|user| {
-			self.sources
-				.iter()
-				.filter(|(_, u, _)| u == user)
-				.min_by_key(|(_, _, source)| std::cmp::Reverse(source.activity.map(|(_, at)| at)))
-				.map(|(ssrc, _, _)| *ssrc)
-		})
+		let refresh = self
+			.refresh
+			.iter()
+			.filter(|user| !self.awaiting_keyframe.contains(user));
+		self.awaiting_keyframe
+			.iter()
+			.chain(refresh)
+			.filter_map(|user| {
+				self.sources
+					.iter()
+					.filter(|(_, u, _)| u == user)
+					.min_by_key(|(_, _, source)| {
+						std::cmp::Reverse(source.activity.map(|(_, at)| at))
+					})
+					.map(|(ssrc, _, _)| *ssrc)
+			})
 	}
 	/// Cooldowns start only when a request is issued, independently per source. Idle
 	/// ticks cannot postpone a fresh loss; retries remain capped at two per second.
@@ -546,6 +556,14 @@ impl Receivers {
 	pub fn has_source(&self, ssrc: u32) -> bool {
 		self.sources.iter().any(|(known, _, _)| *known == ssrc)
 	}
+	pub fn has_source_for(&self, ssrc: u32, user: u64) -> bool {
+		self.sources
+			.iter()
+			.any(|(known, owner, _)| *known == ssrc && *owner == user)
+	}
+	pub fn has_user(&self, user: u64) -> bool {
+		self.sources.iter().any(|(_, owner, _)| *owner == user)
+	}
 	pub fn owner(&self, ssrc: u32) -> Option<u64> {
 		self.sources
 			.iter()
@@ -559,6 +577,16 @@ impl Receivers {
 			self.require_keyframe(self.sources[index].1);
 		}
 	}
+	/// Ask every announced sender for a keyframe without gating predictions. For a stall
+	/// that no loss explains: the reference chain is intact, so pictures may resume either
+	/// way, and a slow keyframe answer must not discard the predictions that follow it.
+	pub fn request_all_keyframes(&mut self) {
+		for (_, user, _) in &self.sources {
+			if !self.refresh.contains(user) {
+				self.refresh.push(*user);
+			}
+		}
+	}
 	/// Drains the depacketizer counters.
 	pub fn take_stats(&mut self) -> ReceiveStats {
 		std::mem::take(&mut self.stats)
@@ -568,6 +596,7 @@ impl Receivers {
 	pub fn accept(&mut self, user: u64, keyframe: bool) -> bool {
 		if keyframe {
 			self.awaiting_keyframe.retain(|u| *u != user);
+			self.refresh.retain(|u| *u != user);
 			return true;
 		}
 		!self.awaiting_keyframe.contains(&user)
@@ -1872,6 +1901,7 @@ mod tests {
 			crate::transport::announce_video(
 				&mut receivers,
 				&queue,
+				false,
 				user,
 				&serde_json::json!({"video_ssrc": user}),
 			)
@@ -1885,6 +1915,7 @@ mod tests {
 		crate::transport::announce_video(
 			&mut receivers,
 			&queue,
+			false,
 			1,
 			&serde_json::json!({"video_ssrc": 0, "streams": [{"type": "video", "ssrc": 1}]}),
 		)
@@ -1897,6 +1928,7 @@ mod tests {
 		crate::transport::announce_video(
 			&mut receivers,
 			&queue,
+			false,
 			1,
 			&serde_json::json!({"video_ssrc": 0, "streams": []}),
 		)
@@ -1909,6 +1941,7 @@ mod tests {
 		crate::transport::announce_video(
 			&mut receivers,
 			&queue,
+			false,
 			9,
 			&serde_json::json!({"video_ssrc": 9}),
 		)
@@ -1924,6 +1957,7 @@ mod tests {
 			crate::transport::announce_video(
 				&mut receivers,
 				&queue,
+				false,
 				user,
 				&serde_json::json!({"video_ssrc": 0, "streams": []}),
 			)
@@ -2421,12 +2455,16 @@ mod tests {
 		let mut receivers = Receivers::default();
 		receivers.announce(5, 100).unwrap();
 		receivers.announce(5, 101).unwrap();
+		assert!(receivers.has_source_for(100, 5));
+		assert!(!receivers.has_source_for(100, 6));
+		assert!(!receivers.has_source_for(999, 5));
 		assert_eq!(
 			receivers.push(100, 1, 1, true, vec![0x41, 1]).unwrap(),
 			(5, vec![0, 0, 0, 1, 0x41, 1])
 		);
 		assert!(receivers.push(999, 1, 1, true, vec![0x41, 1]).is_none());
 		receivers.announce(5, 0).unwrap();
+		assert!(!receivers.has_source_for(100, 5));
 		assert!(receivers.push(100, 2, 2, true, vec![0x41, 1]).is_none());
 		for ssrc in 1..=MAX_SOURCES as u32 {
 			receivers.announce(u64::from(ssrc), ssrc).unwrap();

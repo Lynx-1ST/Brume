@@ -30,6 +30,9 @@ fn ready() -> Event {
 			icon: None,
 			banner: None,
 			emojis: None,
+			premium_tier: None,
+			premium_subscription_count: None,
+			premium_progress_bar_enabled: None,
 		}],
 		channels: (20..23)
 			.map(|id| Channel {
@@ -48,6 +51,7 @@ fn ready() -> Event {
 				bitrate: None,
 				slowmode: 0,
 				tags: None,
+				owner: None,
 			})
 			.collect(),
 		permissions: p::Snapshot {

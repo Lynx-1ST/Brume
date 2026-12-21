@@ -446,7 +446,10 @@ pub(crate) fn activity_card(
 						Some(image.key()),
 						64.0,
 						demo,
-						&format!("{} activity artwork", activity.name),
+						&crate::i18n::translate_args(
+							"profiles-activity-artwork",
+							&[("name", &activity.name)],
+						),
 					);
 					if let Some(caption) = &activity.large_text {
 						artwork = artwork.on_hover_text(caption);
@@ -458,7 +461,13 @@ pub(crate) fn activity_card(
 						);
 						ui.painter().circle_filled(rect.center(), 14.0, fill);
 						ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-							avatars.show_icon(ui, Some(badge.key()), 24.0, demo, "Activity badge");
+							avatars.show_icon(
+								ui,
+								Some(badge.key()),
+								24.0,
+								demo,
+								&crate::i18n::translate("profiles-activity-badge"),
+							);
 						});
 					}
 				} else if spotify {
@@ -869,7 +878,7 @@ fn activity_row(
 		text.add(egui::Label::new(RichText::new(verb).size(12.0).color(muted)).selectable(false));
 	}
 	text.add(
-		egui::Label::new(design::semibold(ui, &activity.name, 13.0))
+		egui::Label::new(design::semibold(ui, activity_title(activity), 13.0))
 			.truncate()
 			.selectable(false),
 	);
@@ -878,9 +887,9 @@ fn activity_row(
 
 fn activity_timer(start: Option<u64>, end: Option<u64>, now: u64) -> Option<String> {
 	match end {
-		Some(end) => {
-			activity_elapsed(0, end.saturating_sub(now)).map(|time| format!("{time} remaining"))
-		}
+		Some(end) => activity_elapsed(0, end.saturating_sub(now)).map(|time| {
+			crate::i18n::translate_args("profiles-activity-remaining", &[("time", &time)])
+		}),
 		None => start.and_then(|start| activity_elapsed(start, now)),
 	}
 }
@@ -975,7 +984,7 @@ fn clan_chip(
 			clan.badge_key(),
 			14.0,
 			demo,
-			&crate::i18n::translate("profiles-server-tag-server-tag"),
+			&crate::i18n::translate("profiles-server-tag-badge"),
 		);
 		ui.add(
 			egui::Label::new(RichText::new(&clan.tag).size(12.0).strong())
@@ -1531,9 +1540,9 @@ fn presence_badge_metrics(rect: Rect) -> (f32, f32, egui::Pos2) {
 	};
 	(radius, ring, rect.right_bottom() - Vec2::splat(inset))
 }
-/// Like Discord, the phone shows only for someone online from a phone.
+/// A simultaneous desktop session keeps the regular status dot.
 fn shows_phone(status: &str, clients: model::ClientPlatforms) -> bool {
-	clients.mobile && status == "online"
+	clients.mobile && !clients.desktop && status == "online"
 }
 /// The phone stands taller than the status disc, centred a little above it.
 fn phone_body(center: egui::Pos2, radius: f32) -> Rect {
@@ -1591,6 +1600,108 @@ pub(crate) fn presence_badge(
 	);
 	ui.allocate_rect(presence_badge_rect(rect, mobile), egui::Sense::hover())
 		.on_hover_text(presence_label(status));
+}
+
+/// One kind of client session a member can be active from, derived from the
+/// `client_status` presence Discord already sent. The model has no separate
+/// console flag, so a VR session is the fourth platform.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Platform {
+	Desktop,
+	Mobile,
+	Web,
+	Vr,
+}
+
+impl Platform {
+	fn icon(self) -> icons::Icon {
+		match self {
+			Self::Desktop => icons::Icon::Television,
+			Self::Mobile => icons::Icon::DeviceMobile,
+			Self::Web => icons::Icon::Globe,
+			Self::Vr => icons::Icon::GameController,
+		}
+	}
+
+	fn label_key(self) -> &'static str {
+		match self {
+			Self::Desktop => "platform-desktop",
+			Self::Mobile => "platform-mobile",
+			Self::Web => "platform-web",
+			Self::Vr => "platform-vr",
+		}
+	}
+}
+
+/// The platforms a user is active from under `status`, in display order. Only
+/// online, idle and do-not-disturb read as active; anything else (including no
+/// presence at all) shows no device, whatever flags arrived with it.
+pub(crate) fn platforms(
+	status: Option<&str>,
+	clients: model::ClientPlatforms,
+) -> [Option<Platform>; 4] {
+	if !matches!(status, Some("online" | "idle" | "dnd")) {
+		return [None; 4];
+	}
+	[
+		clients.desktop.then_some(Platform::Desktop),
+		clients.mobile.then_some(Platform::Mobile),
+		clients.web.then_some(Platform::Web),
+		clients.vr.then_some(Platform::Vr),
+	]
+}
+
+/// Small muted device icons with tooltips, for member lists, the DM list and
+/// message authors. No-op when the user has no active platform.
+pub(crate) fn platform_badges(
+	ui: &mut egui::Ui,
+	status: Option<&str>,
+	clients: model::ClientPlatforms,
+) {
+	let color = design::palette(ui).muted;
+	for platform in platforms(status, clients).into_iter().flatten() {
+		let (rect, response) =
+			ui.allocate_exact_size(egui::Vec2::splat(16.0), egui::Sense::hover());
+		icons::paint(ui.painter(), platform.icon(), rect, color);
+		response.on_hover_text(crate::i18n::translate(platform.label_key()));
+	}
+}
+
+/// Width the device icons will occupy (16 px each plus the row's item
+/// spacing between them), for reserving trailing space beside a name so they
+/// cannot be pushed into whatever follows the row. `spacing` is the row's
+/// `item_spacing.x`: 5 px in the list rows, 8 px in message headers.
+pub(crate) fn platform_badges_width(
+	status: Option<&str>,
+	clients: model::ClientPlatforms,
+	spacing: f32,
+) -> f32 {
+	let count = platforms(status, clients).into_iter().flatten().count();
+	count as f32 * 16.0 + count.saturating_sub(1) as f32 * spacing
+}
+
+/// `(online, total)` for a loaded member list, from the group counts Discord
+/// already sent. The list's own total counts group-header rows (and only
+/// equals a member count when no groups arrived), so it is never used here.
+/// Both sides are `None` while no group counts are known, so callers omit
+/// them rather than inventing figures.
+pub(crate) fn member_counts(list: &model::MemberList) -> (Option<u64>, Option<u64>) {
+	if list.groups.is_empty() {
+		return (None, None);
+	}
+	let total = list
+		.groups
+		.iter()
+		.fold(0u64, |sum, (_, count)| sum.saturating_add(*count));
+	// Online members sit in the `online` group and in hoisted-role groups;
+	// only the `offline` group is not online.
+	let mut online: Option<u64> = None;
+	for (id, count) in &list.groups {
+		if id != "offline" {
+			online = Some(online.unwrap_or(0).saturating_add(*count));
+		}
+	}
+	(online, (total > 0).then_some(total))
 }
 
 /// A member's profile theme colors, unless a plain-profiles tweak hides them.
@@ -1803,10 +1914,9 @@ fn with_local_activity<'a>(
 	&'a [model::RichActivity],
 	model::ClientPlatforms,
 ) {
-	if state.user.as_ref().is_some_and(|own| own.id == user)
-		&& let Some(activity) = state.local_game_activity()
+	if state.user.as_ref().is_some_and(|own| own.id == user) && !state.local_activities().is_empty()
 	{
-		(remote.0, remote.1, std::slice::from_ref(activity), remote.3)
+		(remote.0, remote.1, state.local_activities(), remote.3)
 	} else {
 		remote
 	}
@@ -1846,20 +1956,48 @@ fn activity_summary(activity: &model::RichActivity) -> String {
 	format!("{} {}", activity_verb(activity), activity.name)
 }
 
+fn activity_title(activity: &model::RichActivity) -> &str {
+	if activity.kind == 2
+		&& let Some(title) = activity
+			.details
+			.as_deref()
+			.map(str::trim)
+			.filter(|s| !s.is_empty())
+	{
+		return title;
+	}
+	&activity.name
+}
+
 pub(crate) fn subtitle(custom: Option<&str>, activities: &[model::RichActivity]) -> Option<String> {
-	activities
-		.first()
-		.map(|activity| {
-			if is_spotify(activity) {
-				activity
-					.state
-					.clone()
-					.unwrap_or_else(|| activity_summary(activity))
-			} else {
-				activity_summary(activity)
-			}
-		})
-		.or_else(|| custom.map(str::to_owned))
+	let Some(first) = activities.first() else {
+		return custom.map(str::to_owned);
+	};
+	let song = activities.iter().find(|row| row.kind == 2);
+	if let Some(song) = song {
+		if let Some(game) = activities.iter().find(|row| row.kind == 0) {
+			return Some(format!("{} · ♪ {}", game.name, activity_title(song)));
+		}
+		if first.kind == 2 && activity_title(song) != song.name {
+			return Some(activity_title(song).to_owned());
+		}
+	}
+	Some(activity_summary(first))
+}
+
+pub(crate) fn account_activities(state: &State) -> &[model::RichActivity] {
+	let Some(user) = &state.user else { return &[] };
+	if !state.local_activities().is_empty() {
+		return state.local_activities();
+	}
+	if !state.gateway_connected && !state.demo {
+		return &[];
+	}
+	let guild = state
+		.selected
+		.and_then(|id| state.channel(id))
+		.and_then(|c| c.guild);
+	presence(state, user.id, guild).2
 }
 
 fn rgb(value: u32) -> Color32 {
@@ -2865,10 +3003,9 @@ fn board_game(
 	theme: &Theme,
 ) {
 	// Names normally arrive with the board; an unresolved entry still needs a stable label.
-	let name = game
-		.name
-		.clone()
-		.unwrap_or_else(|| format!("Game {}", game.id));
+	let name = game.name.clone().unwrap_or_else(|| {
+		crate::i18n::translate_args("profiles-game-fallback", &[("id", &game.id.to_string())])
+	});
 	ui.horizontal(|ui| {
 		ui.spacing_mut().item_spacing.x = 16.0;
 		let cover = avatars.show_cover(ui, game.cover_key(), BOARD_COVER, demo, &name);
@@ -4579,7 +4716,7 @@ fn card_view(
 								identity.push(pronouns.to_owned());
 							}
 						} else if user.webhook {
-							identity.push("Webhook".into());
+							identity.push(crate::i18n::translate("search-filters-show-webhook-2"));
 						} else {
 							identity.push(user.name.clone());
 						}
@@ -5171,7 +5308,7 @@ fn card_view(
 					Vec2::splat(28.0),
 				);
 				ui.scope_builder(UiBuilder::new().max_rect(close_rect), |ui| {
-					close = icons::button(ui, Icon::Close, 28.0, "Close").clicked();
+					close = icons::button(ui, Icon::Close, 28.0, "archives-show-close").clicked();
 				});
 				ui.add_space(4.0);
 				egui::ScrollArea::vertical()
@@ -5719,6 +5856,9 @@ pub fn show_guild_tag(
 				name: guild_name.clone(),
 				icon: data.and_then(|d| d.icon.clone()),
 				banner: None,
+				premium_tier: None,
+				premium_subscription_count: None,
+				premium_progress_bar_enabled: None,
 			};
 			&fallback
 		}
@@ -6093,6 +6233,71 @@ mod tests {
 			};
 			assert!(raw.validate().is_err(), "the unsanitized name is rejected");
 		}
+	}
+
+	/// Device derivation follows the active status, and counts come only from
+	/// figures the member list already carries.
+	#[test]
+	fn platforms_and_member_counts_derive_from_sent_presence_only() {
+		use super::{Platform, member_counts, platforms};
+		let all = model::ClientPlatforms {
+			desktop: true,
+			mobile: true,
+			web: true,
+			vr: true,
+		};
+		assert_eq!(
+			platforms(Some("online"), all),
+			[
+				Some(Platform::Desktop),
+				Some(Platform::Mobile),
+				Some(Platform::Web),
+				Some(Platform::Vr)
+			]
+		);
+		assert_eq!(
+			platforms(
+				Some("idle"),
+				model::ClientPlatforms {
+					web: true,
+					..Default::default()
+				}
+			),
+			[None, None, Some(Platform::Web), None]
+		);
+		assert_eq!(platforms(Some("offline"), all), [None; 4]);
+		assert_eq!(platforms(None, all), [None; 4]);
+		assert!(!super::shows_phone("online", all));
+		assert!(super::shows_phone(
+			"online",
+			model::ClientPlatforms {
+				mobile: true,
+				..Default::default()
+			}
+		));
+
+		// The gateway's list total is Σ(count + 1) — positions including group
+		// headers — so the member total must come from the group counts alone.
+		let mut list = model::MemberList {
+			guild: Some(Id(10)),
+			channel: Id(20),
+			request: 1,
+			start: 0,
+			slots: Vec::new(),
+			total: 18,
+			lazy: true,
+			freshness: model::Freshness::Fresh,
+			groups: vec![
+				("42".into(), 3),
+				("online".into(), 5),
+				("offline".into(), 7),
+			],
+			ranges: Vec::new(),
+		};
+		// 3 in the hoisted role group plus 5 in `online` are online; 7 offline are not.
+		assert_eq!(member_counts(&list), (Some(8), Some(15)));
+		list.groups.clear();
+		assert_eq!(member_counts(&list), (None, None));
 	}
 
 	fn tweaks(ctx: &egui::Context, on: &[extensions::InterfaceTweak]) {
@@ -6841,6 +7046,70 @@ mod tests {
 		}
 	}
 	#[test]
+	fn account_uses_received_title_until_local_game_and_music_take_over() {
+		let mut state = test_support::demo_state();
+		state.selected = Some(Id(20));
+		let song = model::RichActivity {
+			kind: 2,
+			name: "YouTube Music".into(),
+			details: Some("Night Drive".into()),
+			state: Some("Artist".into()),
+			large_text: None,
+			image: None,
+			small_image: None,
+			started_at: None,
+			ends_at: None,
+		};
+		let user = state.user.clone().unwrap();
+		state.members = Some(model::MemberList {
+			guild: Some(Id(10)),
+			channel: Id(20),
+			request: 1,
+			total: 1,
+			lazy: false,
+			groups: vec![],
+			ranges: vec![],
+			freshness: model::Freshness::Fresh,
+			start: 0,
+			slots: vec![Some(model::MemberSlot::Person(model::Member {
+				roles: vec![],
+				user: user.clone(),
+				nick: None,
+				status: Some("online".into()),
+				custom_status: None,
+				activities: vec![song.clone()],
+				status_emoji: None,
+				clients: Default::default(),
+			}))],
+		});
+		let label =
+			|state: &client_core::State| super::subtitle(None, super::account_activities(state));
+		assert_eq!(label(&state), song.details);
+		let game = model::RichActivity {
+			kind: 0,
+			name: "Game".into(),
+			details: None,
+			..song.clone()
+		};
+		let next = model::RichActivity {
+			details: Some("Next song".into()),
+			..song.clone()
+		};
+		assert!(state.set_local_activities(vec![game.clone(), next.clone()]));
+		assert_eq!(
+			super::account_activities(&state),
+			presence(&state, user.id, Some(Id(10))).2
+		);
+		let both = label(&state).unwrap();
+		assert!(both.starts_with(&game.name) && both.ends_with(next.details.as_deref().unwrap()));
+		assert!(!state.set_local_activities(vec![next, game]));
+		assert!(state.set_local_activities(vec![]));
+		assert_eq!(label(&state), song.details);
+		state.members.as_mut().unwrap().freshness = model::Freshness::Unavailable;
+		assert!(label(&state).is_none());
+	}
+
+	#[test]
 	fn dm_presence_does_not_use_a_visible_guild_snapshot() {
 		let mut state = test_support::demo_state();
 		let user = test_support::message(1, Id(22)).author;
@@ -7256,6 +7525,9 @@ mod tests {
 				name: name.into(),
 				icon: None,
 				banner: None,
+				premium_tier: None,
+				premium_subscription_count: None,
+				premium_progress_bar_enabled: None,
 			});
 		}
 		let user = User {

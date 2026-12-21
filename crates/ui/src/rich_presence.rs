@@ -151,7 +151,6 @@ fn form(
 				design::input(
 					ui,
 					egui::TextEdit::singleline(value)
-						.align(egui::Align2::LEFT_CENTER)
 						.id_salt(id)
 						.char_limit(1024),
 				)
@@ -208,7 +207,7 @@ fn preview_card(
 	let colors = design::palette(ui);
 	ui.label(design::eyebrow(
 		ui,
-		"ui-builtin-profile-preview",
+		"rich-presence-runtime-profile-preview",
 		colors.muted,
 	));
 	ui.add_space(8.0);
@@ -251,20 +250,17 @@ fn preview_card(
 		crate::profiles::activity_card(ui, &activity, avatars, true, (colors.raised, colors.muted));
 		summary(ui, presence);
 		if presence.large_image.is_some() || presence.small_image.is_some() {
-			design::hint(
-				ui,
-				"ui-builtin-artwork-resolves-when-applied-this-draft-preview-uses-placeholders",
-			);
+			design::hint(ui, "rich-presence-runtime-artwork-placeholder");
 		}
 	} else {
 		design::card(ui, |ui| {
 			crate::icons::inline(ui, crate::icons::Icon::GameController, 32.0, colors.muted);
 			ui.label(
-				egui::RichText::new(crate::i18n::translate("ui-builtin-your-activity-goes-here"))
+				egui::RichText::new(crate::i18n::translate("rich-presence-runtime-empty-title"))
 					.strong(),
 			);
 			ui.label(crate::i18n::translate(
-				"ui-builtin-enter-an-application-id-and-activity-name-then-choose-preview",
+				"rich-presence-runtime-empty-description",
 			));
 		});
 	}
@@ -274,7 +270,7 @@ fn preview_card(
 			crate::dialog::notice(
 				ui,
 				crate::dialog::Level::Warning,
-				"ui-builtin-activity-sharing-is-off-enable-it-in-settings-registered-games-to-publish-your-presence",
+				"rich-presence-runtime-sharing-off",
 			);
 		} else if !activity_status.0.is_empty() {
 			design::hint(ui, activity_status.0);
@@ -283,11 +279,11 @@ fn preview_card(
 	design::hint(
 		ui,
 		if state.demo {
-			"ui-builtin-offline-demo-nothing-is-published"
+			"rich-presence-runtime-demo"
 		} else if !state.gateway_connected {
-			"ui-builtin-offline-your-saved-activity-will-wait-for-a-connection"
+			"rich-presence-runtime-offline"
 		} else {
-			"ui-builtin-enable-activity-sharing-in-settings-registered-games-invisible-hides-your-activity"
+			"rich-presence-runtime-sharing-hint"
 		},
 	);
 }
@@ -295,7 +291,7 @@ fn preview_card(
 pub(crate) fn summary(ui: &mut egui::Ui, presence: &CustomRichPresence) {
 	if let Some(party) = &presence.party {
 		ui.label(crate::i18n::translate_args(
-			"presence-party-size",
+			"rich-presence-runtime-party",
 			&[
 				("current", &party.current.to_string()),
 				("max", &party.max.to_string()),
@@ -304,13 +300,10 @@ pub(crate) fn summary(ui: &mut egui::Ui, presence: &CustomRichPresence) {
 	}
 	match presence.timer {
 		RichPresenceTimer::Elapsed => {
-			design::hint(
-				ui,
-				"ui-builtin-elapsed-since-starting-applying-edits-keeps-the-timer",
-			);
+			design::hint(ui, "rich-presence-runtime-timer-elapsed");
 		}
 		RichPresenceTimer::LocalDay => {
-			design::hint(ui, "ui-builtin-timer-starts-at-local-midnight");
+			design::hint(ui, "rich-presence-runtime-timer-local-day");
 		}
 		_ => {}
 	}

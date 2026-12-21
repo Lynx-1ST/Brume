@@ -403,6 +403,9 @@ pub fn demo_state() -> State {
 				icon: Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()),
 				id: Id(10),
 				name: "Synthetic workspace".into(),
+				premium_tier: Some(1),
+				premium_subscription_count: Some(7),
+				premium_progress_bar_enabled: Some(true),
 			}],
 			channels: vec![
 				Channel {
@@ -421,6 +424,7 @@ pub fn demo_state() -> State {
 					member_list_id: Some("everyone".into()),
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -438,6 +442,7 @@ pub fn demo_state() -> State {
 					member_list_id: Some("everyone".into()),
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -455,6 +460,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -472,6 +478,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -499,6 +506,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -526,6 +534,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -556,6 +565,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: None,
+					owner: Some(Id(2)),
 				},
 				Channel {
 					user_limit: None,
@@ -573,6 +583,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -590,6 +601,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -607,6 +619,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: Some(Box::new(forum_tags())),
 					message_count: None,
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -627,6 +640,7 @@ pub fn demo_state() -> State {
 						..Default::default()
 					})),
 					message_count: Some(10),
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -647,6 +661,7 @@ pub fn demo_state() -> State {
 						..Default::default()
 					})),
 					message_count: Some(0),
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -667,6 +682,7 @@ pub fn demo_state() -> State {
 						..Default::default()
 					})),
 					message_count: Some(6),
+					owner: None,
 				},
 				Channel {
 					user_limit: None,
@@ -684,6 +700,7 @@ pub fn demo_state() -> State {
 					member_list_id: None,
 					tags: None,
 					message_count: Some(4),
+					owner: None,
 				},
 			],
 		},
@@ -878,6 +895,7 @@ pub fn voice_demo_state() -> State {
 		tags: None,
 		message_count: None,
 		last_message: None,
+		owner: None,
 	});
 	// The new room carries the server's synthetic permissions like the fixture's other rooms.
 	state
@@ -1120,6 +1138,7 @@ pub fn seed_access_marks(state: &mut State) {
 		member_list_id: None,
 		tags: None,
 		message_count: None,
+		owner: None,
 	};
 	state.channels.extend([
 		channel(60, 4, None, 2, "ACCESS"),
@@ -1213,6 +1232,9 @@ pub fn seed_demo_folder_mosaic(state: &mut State) {
 			id: Id(id),
 			name: name.into(),
 			icon: Some(hash.into()),
+			premium_tier: None,
+			premium_subscription_count: None,
+			premium_progress_bar_enabled: None,
 		});
 	}
 	state.guild_folders = Some(model::guild_folders::Settings {
@@ -1868,7 +1890,7 @@ pub fn friends_demo_state() -> State {
 	state
 }
 
-/// Original offline sticker catalog and one received message, used only by the sticker preview.
+/// Original offline sticker catalog with native and link-only messages for the sticker preview.
 pub fn seed_stickers(state: &mut State) {
 	let sticker = |id, name: &str, guild_id, pack_id| model::Sticker {
 		id: Id(id),
@@ -1910,6 +1932,14 @@ pub fn seed_stickers(state: &mut State) {
 		state.apply(Envelope {
 			generation: state.generation,
 			event: Event::Message(message),
+		});
+		let mut linked = self::message(502, channel);
+		linked.content = "[Hello](https://media.discordapp.net/stickers/9202.png?size=160&lossless=true&name=Hello)".into();
+		linked.embeds.clear();
+		linked.attachments.clear();
+		state.apply(Envelope {
+			generation: state.generation,
+			event: Event::Message(linked),
 		});
 	}
 }

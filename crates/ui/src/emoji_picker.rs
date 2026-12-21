@@ -580,7 +580,6 @@ impl Picker {
 				if ui
 					.add(
 						egui::TextEdit::singleline(&mut self.query)
-							.align(egui::Align2::LEFT_CENTER)
 							.hint_text(crate::i18n::translate(
 								"emoji-picker-unicode-button-with-search-emoji",
 							))
@@ -1527,7 +1526,6 @@ impl Picker {
 													.char_limit(64)
 													.frame(egui::Frame::NONE)
 													.min_size(egui::vec2(0.0, 30.0))
-													.align(egui::Align2::LEFT_CENTER)
 													.hint_text(crate::i18n::translate_if_key(hint))
 													.desired_width(ui.available_width()),
 											);
@@ -3486,6 +3484,9 @@ mod tests {
 				id: guild,
 				name: model::Patch::Value("Needle server".into()),
 				icon: model::Patch::Absent,
+				premium_tier: model::Patch::Absent,
+				premium_subscription_count: model::Patch::Absent,
+				premium_progress_bar_enabled: model::Patch::Absent,
 			}),
 		);
 		assert!(cache.update(&state, None, None, "  NEEDLE  "));
@@ -3689,7 +3690,7 @@ mod tests {
 		assert!(picker.can_pick(&state, &emoji, None));
 		assert!(matches!(
 			picker.pick(&state, emoji.clone(), "<a:wave:999>".into()),
-			Pick::Insert(text) if text == "[wave](https://cdn.discordapp.com/emojis/999.gif?size=64)"
+			Pick::Insert(text) if text == "[wave](https://cdn.discordapp.com/emojis/999.gif?size=48)"
 		));
 		picker.reaction = Some((
 			Target::React(Id(500)),
@@ -3721,13 +3722,13 @@ mod tests {
 		};
 		assert!(matches!(
 			picker.pick(&state, local.clone(), "<a:serein_party:9002>".into()),
-			Pick::Insert(text) if text.contains("https://cdn.discordapp.com/emojis/9002.gif?size=64")
+			Pick::Insert(text) if text.contains("https://cdn.discordapp.com/emojis/9002.gif?size=48")
 		));
 		state.selected = Some(Id(22));
 		picker.channel = state.selected;
 		assert!(matches!(
 			picker.pick(&state, local.clone(), "<a:serein_party:9002>".into()),
-			Pick::Insert(text) if text.contains("https://cdn.discordapp.com/emojis/9002.gif?size=64")
+			Pick::Insert(text) if text.contains("https://cdn.discordapp.com/emojis/9002.gif?size=48")
 		));
 		state.premium_type = 2;
 		assert!(matches!(
@@ -4246,6 +4247,9 @@ mod tests {
 				id: Id(1),
 				name: "Synthetic server".into(),
 				icon: None,
+				premium_tier: None,
+				premium_subscription_count: None,
+				premium_progress_bar_enabled: None,
 				emojis: Some(
 					(1..=1000)
 						.map(|id| model::CustomEmoji {
@@ -4275,6 +4279,7 @@ mod tests {
 				message_count: None,
 				icon: None,
 				last_message: None,
+				owner: None,
 			}],
 			..State::default()
 		};

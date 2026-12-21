@@ -126,7 +126,6 @@ impl NewMessageUi {
 					let input = design::input(
 						ui,
 						egui::TextEdit::singleline(&mut self.query)
-							.align(egui::Align2::LEFT_CENTER)
 							.hint_text(crate::i18n::translate("new-message-search"))
 							.char_limit(128),
 					);
@@ -360,6 +359,7 @@ mod tests {
 			user_limit: None,
 			bitrate: None,
 			slowmode: 0,
+			owner: None,
 		});
 		state.invalidate_navigation();
 		state.selected = Some(Id(50));
@@ -424,6 +424,7 @@ mod tests {
 			tags: None,
 			message_count: None,
 			icon: None,
+			owner: None,
 		});
 		state.invalidate_navigation();
 		state.selected = Some(Id(50));

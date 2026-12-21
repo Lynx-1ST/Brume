@@ -1002,9 +1002,11 @@ impl Desktop {
 						{
 							ui.add(
 								egui::Label::new(
-									egui::RichText::new(self.cache_status)
-										.size(12.0)
-										.color(p.muted),
+									egui::RichText::new(ui::i18n::translate_if_key(
+										self.cache_status,
+									))
+									.size(12.0)
+									.color(p.muted),
 								)
 								.wrap(),
 							);
@@ -1250,7 +1252,7 @@ fn settings_button(ui: &mut egui::Ui, hint: &str, update: bool) -> egui::Respons
 	response.on_hover_text(hint)
 }
 
-/// The Serein mark on a solid accent tile; one shape at every size, no halo.
+/// The Brume mark on a solid accent tile; one shape at every size, no halo.
 fn app_mark(ui: &mut egui::Ui, size: f32) {
 	let p = ui::design::palette(ui);
 	let (mark, _) = ui.allocate_exact_size(egui::Vec2::splat(size), egui::Sense::hover());

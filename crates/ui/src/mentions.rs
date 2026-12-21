@@ -943,7 +943,10 @@ impl Menu {
 				(0, 0, 0),
 				Candidate::Channel {
 					id,
-					name: format!("Unknown channel ({id})"),
+					name: crate::i18n::translate_args(
+						"mentions-unknown-channel",
+						&[("id", &id.to_string())],
+					),
 				},
 			));
 		}
@@ -967,12 +970,19 @@ impl Menu {
 		})
 	}
 	pub fn keys(&mut self, ctx: &egui::Context) -> Option<Pick> {
-		if self.dismissed {
+		if self.dismissed || egui::Popup::is_any_open(ctx) {
 			return None;
 		}
+		// The text menu owns this frame when its opener is pressed. Leaving Escape for it
+		// also means ignoring the remaining selection keys below, so a batched Enter cannot
+		// accept a mention (or retry the game search) out from under the menu.
+		let menu_key = crate::text_menu::menu_opening(ctx);
 		if self.candidates.is_empty() {
 			if self.kind == Some(Kind::Game) {
 				ctx.input_mut(|i| {
+					if menu_key {
+						return;
+					}
 					if i.consume_key(egui::Modifiers::NONE, egui::Key::Escape) {
 						self.dismissed = true;
 					}
@@ -987,6 +997,9 @@ impl Menu {
 			return None;
 		}
 		ctx.input_mut(|input| {
+			if menu_key {
+				return None;
+			}
 			if input.consume_key(egui::Modifiers::NONE, egui::Key::Escape) {
 				self.dismissed = true;
 				return None;
@@ -1179,9 +1192,11 @@ fn row(
 	);
 	let text_left = icon.right() + 10.0;
 	let source = match candidate {
-		Candidate::Custom { server, .. } => Some(server.as_str()),
-		Candidate::Role { .. } => Some("Role"),
-		Candidate::User { user, name } if name != &user.name => Some(user.name.as_str()),
+		Candidate::Custom { server, .. } => Some(std::borrow::Cow::from(server.as_str())),
+		Candidate::Role { .. } => Some(crate::i18n::translate("role").into()),
+		Candidate::User { user, name } if name != &user.name => {
+			Some(std::borrow::Cow::from(user.name.as_str()))
+		}
 		_ => None,
 	};
 	let primary = match candidate {
@@ -1322,10 +1337,15 @@ fn row(
 				Candidate::Game(game) => format!("{}, game", game.name),
 				Candidate::User { name, .. } => name.clone(),
 				Candidate::Mass { name } => format!("@{name}"),
-				Candidate::Role { name, .. } => format!("@{name}, role"),
+				Candidate::Role { name, .. } => {
+					crate::i18n::translate_args("mentions-role-label", &[("name", name)])
+				}
 				Candidate::Channel { name, .. } => name.clone(),
 				Candidate::Unicode { code, .. } => (*code).to_owned(),
-				Candidate::Custom { name, server, .. } => format!("{name} from {server}"),
+				Candidate::Custom { name, server, .. } => crate::i18n::translate_args(
+					"mentions-emoji-from-server",
+					&[("name", name), ("server", server)],
+				),
 			},
 		)
 	});
@@ -1516,6 +1536,71 @@ mod tests {
 	}
 
 	#[test]
+	fn menu_key_frame_keeps_selection_keys_out_of_mentions() {
+		use client_core::game_mentions::Status;
+		let key = |key| egui::Event::Key {
+			key,
+			physical_key: None,
+			pressed: true,
+			repeat: false,
+			modifiers: egui::Modifiers::NONE,
+		};
+		// Menu, Escape, ArrowDown, and Enter in one frame: the text menu owns the
+		// frame, so nothing is accepted or moved and Escape is left for the menu.
+		let mut menu = Menu::default();
+		let users = vec![user(1, "Zoe"), user(2, "Zoë")];
+		menu.refresh(&State::default(), Id(1), "čau @Zo", Some(7), &users);
+		assert!(!menu.candidates.is_empty());
+		let selected = menu.selected;
+		let ctx = egui::Context::default();
+		let mut output = ctx.run_ui(
+			egui::RawInput {
+				events: vec![
+					key(egui::Key::Menu),
+					key(egui::Key::Escape),
+					key(egui::Key::ArrowDown),
+					key(egui::Key::Enter),
+				],
+				..Default::default()
+			},
+			|_| {
+				assert!(menu.keys(&ctx).is_none());
+				assert!(!menu.dismissed);
+				assert_eq!(menu.selected, selected);
+				assert!(ctx.input(|i| i.key_pressed(egui::Key::Escape)));
+				assert!(ctx.input(|i| i.key_pressed(egui::Key::Enter)));
+			},
+		);
+		output.textures_delta.clear();
+		// The first case left its keys held; clear them so this case's Menu press is
+		// not rewritten as a repeat.
+		ctx.input_mut(|input| input.keys_down.clear());
+		// The empty Game branch likewise leaves its Enter retry alone that frame.
+		let mut game_menu = Menu {
+			kind: Some(Kind::Game),
+			game_status: Status::Unavailable,
+			..Default::default()
+		};
+		let mut output = ctx.run_ui(
+			egui::RawInput {
+				events: vec![
+					key(egui::Key::Menu),
+					key(egui::Key::Escape),
+					key(egui::Key::Enter),
+				],
+				..Default::default()
+			},
+			|_| {
+				assert!(game_menu.keys(&ctx).is_none());
+				assert!(!game_menu.dismissed);
+				assert!(!game_menu.retry_games);
+				assert!(ctx.input(|i| i.key_pressed(egui::Key::Enter)));
+			},
+		);
+		output.textures_delta.clear();
+	}
+
+	#[test]
 	fn game_pointer_selection_uses_the_composer_without_sending() {
 		let mut state = test_support::demo_state();
 		debug_pointer_check(&mut state, Id(20));
@@ -1675,6 +1760,9 @@ mod tests {
 				name: model::Patch::Value("Longer foreign server name".into()),
 				icon: model::Patch::Value("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()),
 				default_message_notifications: model::Patch::Absent,
+				premium_tier: model::Patch::Absent,
+				premium_subscription_count: model::Patch::Absent,
+				premium_progress_bar_enabled: model::Patch::Absent,
 			}),
 		});
 		assert_ne!(fingerprints(&state)[2], before[2]);
@@ -1989,6 +2077,9 @@ mod tests {
 					id: Id(id),
 					name: format!("Source{id}"),
 					icon: None,
+					premium_tier: None,
+					premium_subscription_count: None,
+					premium_progress_bar_enabled: None,
 					emojis: Some(
 						(1..=300)
 							.map(|index| model::CustomEmoji {
@@ -2034,7 +2125,7 @@ mod tests {
 		insert(&mut draft, menu.pick(0).unwrap(), true, 4096).unwrap();
 		assert_eq!(
 			draft,
-			r"[same\_wave](https://cdn.discordapp.com/emojis/10001.gif?size=64) "
+			r"[same\_wave](https://cdn.discordapp.com/emojis/10001.gif?size=48) "
 		);
 		menu.refresh(&state, Id(2), ":source20", Some(9), &[]);
 		assert_eq!(menu.candidates[0].id(), Id(20001));
@@ -2090,6 +2181,7 @@ mod tests {
 				tags: None,
 				message_count: None,
 				icon: None,
+				owner: None,
 			});
 			if let Some(guild) = guild {
 				use model::permissions as p;
@@ -2101,6 +2193,9 @@ mod tests {
 					id: guild,
 					name: "Synthetic guild".into(),
 					icon: None,
+					premium_tier: None,
+					premium_subscription_count: None,
+					premium_progress_bar_enabled: None,
 					emojis: None,
 				});
 				state
@@ -2391,6 +2486,7 @@ mod tests {
 			tags: None,
 			message_count: None,
 			icon: None,
+			owner: None,
 		}
 	}
 	#[test]
@@ -2469,6 +2565,9 @@ mod tests {
 			id: Id(9),
 			name: "Guild".into(),
 			icon: None,
+			premium_tier: None,
+			premium_subscription_count: None,
+			premium_progress_bar_enabled: None,
 			emojis: Some(vec![
 				model::CustomEmoji {
 					id: Id(9001),
@@ -2514,7 +2613,7 @@ mod tests {
 		);
 		let mut draft = "hi :he".to_owned();
 		let expected =
-			r"hi [heart\_hands\_custom](https://cdn.discordapp.com/emojis/9001.gif?size=64) ";
+			r"hi [heart\_hands\_custom](https://cdn.discordapp.com/emojis/9001.gif?size=48) ";
 		assert_eq!(
 			insert(&mut draft, menu.pick(0).unwrap(), true, 4096),
 			Some(expected.chars().count())

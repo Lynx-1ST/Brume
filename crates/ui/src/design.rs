@@ -980,6 +980,73 @@ pub fn palette(ui: &egui::Ui) -> Palette {
 pub fn palette_for(ctx: &egui::Context) -> Palette {
 	control_colors(ctx.theme() == egui::Theme::Dark, variant())
 }
+/// Stage text colours clear WCAG AA on every stage composite, including the
+/// lightest allowed one (75% black over a white backdrop).
+pub const STAGE_TEXT: Color32 = Color32::from_rgb(0xdb, 0xde, 0xe1);
+pub const STAGE_MUTED: Color32 = Color32::from_rgb(0xb0, 0xb1, 0xb7);
+
+/// Voice-stage fill: the applied theme's chat colour darkened just enough that
+/// the composite over the theme background stays readable, at 75% opacity.
+pub fn stage_fill_color(ui: &egui::Ui) -> Color32 {
+	let pal = palette(ui);
+	stage_fill_for(pal.chat.to_opaque(), stage_backdrop(ui, &pal))
+}
+/// Brightest likely backdrop behind the translucent stage.
+fn stage_backdrop(ui: &egui::Ui, pal: &Palette) -> Color32 {
+	let dark = ui.visuals().dark_mode;
+	let (enabled, transparency, _) = window_effects();
+	let may_show_through = (enabled && transparency > 0) || has_background_image(dark);
+	stage_backdrop_palette(pal, may_show_through)
+}
+fn has_background_image(dark: bool) -> bool {
+	BACKGROUND_IMAGE.with(|image| image.borrow().is_some())
+		&& EXTENSION_THEME.get().is_some_and(|palettes| {
+			palettes[usize::from(dark)]
+				.background
+				.is_some_and(|background| {
+					background.opacity > 0
+						&& background.target == extensions::BackgroundTarget::Window
+				})
+		})
+}
+fn stage_backdrop_palette(pal: &Palette, may_show_through: bool) -> Color32 {
+	if may_show_through {
+		// An image or the desktop can be brighter than any theme token.
+		return Color32::WHITE;
+	}
+	// The stage sits on the painted chat surface, which may be brighter than the
+	// gradient stops behind that surface.
+	let mut brightest = pal.chat.to_opaque();
+	if let Some([top, bottom]) = pal.backdrop {
+		for candidate in [top.to_opaque(), bottom.to_opaque()] {
+			if luminance(candidate) > luminance(brightest) {
+				brightest = candidate;
+			}
+		}
+	}
+	brightest
+}
+/// Darken `chat` until the composite over `backdrop` reads with stage text,
+/// stopping early so dark themes keep their hue, then take 75% opacity.
+fn stage_fill_for(chat: Color32, backdrop: Color32) -> Color32 {
+	let mut tone = chat;
+	for _ in 0..64 {
+		let composite = backdrop.blend(with_stage_alpha(tone));
+		if contrast(STAGE_TEXT, composite) >= 4.5 && contrast(STAGE_MUTED, composite) >= 4.5 {
+			break;
+		}
+		let darker = tone.lerp_to_gamma(Color32::BLACK, 0.18);
+		if darker == tone {
+			break;
+		}
+		tone = darker;
+	}
+	with_stage_alpha(tone)
+}
+fn with_stage_alpha(color: Color32) -> Color32 {
+	let [r, g, b, a] = color.to_srgba_unmultiplied();
+	Color32::from_rgba_unmultiplied(r, g, b, (u16::from(a) * 75 / 100) as u8)
+}
 /// Controls and popouts retain the theme's composited colors at every window opacity.
 /// Resolve them before desktop transparency: fully transparent premultiplied colors
 /// have already lost their RGB, so restoring their alpha would create black controls.
@@ -1539,6 +1606,8 @@ pub fn window_controls(ui: &mut egui::Ui) {
 	ui.spacing_mut().item_spacing.x = 0.0;
 	let caption =
 		|ui: &mut egui::Ui, label: &str, danger: bool| -> (egui::Response, egui::Rect, Color32) {
+			let label = crate::i18n::translate_if_key(label);
+			let label = label.as_str();
 			let (rect, response) =
 				ui.allocate_exact_size(egui::vec2(46.0, height), egui::Sense::click());
 			response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
@@ -1563,7 +1632,7 @@ pub fn window_controls(ui: &mut egui::Ui) {
 			(response, rect, color)
 		};
 
-	let (close, rect, color) = caption(ui, "Close", true);
+	let (close, rect, color) = caption(ui, "archives-show-close", true);
 	let c = rect.center();
 	let stroke = Stroke::new(1.0, color);
 	ui.painter().line_segment(
@@ -1578,7 +1647,15 @@ pub fn window_controls(ui: &mut egui::Ui) {
 		ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
 	}
 
-	let (toggle, rect, color) = caption(ui, if maximized { "Restore" } else { "Maximize" }, false);
+	let (toggle, rect, color) = caption(
+		ui,
+		if maximized {
+			"settings-activity-restore"
+		} else {
+			"window-maximize"
+		},
+		false,
+	);
 	let c = rect.center();
 	let stroke = Stroke::new(1.0, color);
 	if maximized {
@@ -1610,7 +1687,7 @@ pub fn window_controls(ui: &mut egui::Ui) {
 			.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
 	}
 
-	let (minimize, rect, color) = caption(ui, "Minimize", false);
+	let (minimize, rect, color) = caption(ui, "app-menu-minimize", false);
 	let c = rect.center();
 	let stroke = Stroke::new(1.0, color);
 	ui.painter().line_segment(
@@ -1634,6 +1711,8 @@ fn gtk_window_controls(ui: &mut egui::Ui) {
 	ui.spacing_mut().item_spacing.x = 6.0;
 	ui.add_space(8.0);
 	let button = |ui: &mut egui::Ui, label: &str| -> (egui::Response, egui::Rect, Color32) {
+		let label = crate::i18n::translate_if_key(label);
+		let label = label.as_str();
 		let (rect, response) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::click());
 		response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
 		let active = response.is_pointer_button_down_on();
@@ -1653,7 +1732,7 @@ fn gtk_window_controls(ui: &mut egui::Ui) {
 		};
 		(response, rect, color)
 	};
-	let (close, rect, color) = button(ui, "Close");
+	let (close, rect, color) = button(ui, "archives-show-close");
 	let (c, stroke) = (rect.center(), Stroke::new(1.6, color));
 	ui.painter().line_segment(
 		[c + egui::vec2(-3.5, -3.5), c + egui::vec2(3.5, 3.5)],
@@ -1666,7 +1745,14 @@ fn gtk_window_controls(ui: &mut egui::Ui) {
 	if close.clicked() {
 		ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
 	}
-	let (toggle, rect, color) = button(ui, if maximized { "Restore" } else { "Maximize" });
+	let (toggle, rect, color) = button(
+		ui,
+		if maximized {
+			"settings-activity-restore"
+		} else {
+			"window-maximize"
+		},
+	);
 	let (c, stroke) = (rect.center(), Stroke::new(1.6, color));
 	if maximized {
 		// The back window shows only where the front one does not cover it; the button fill
@@ -1693,7 +1779,7 @@ fn gtk_window_controls(ui: &mut egui::Ui) {
 			.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
 	}
 	if MINIMIZE_AVAILABLE.load(Ordering::Relaxed) {
-		let (minimize, rect, color) = button(ui, "Minimize");
+		let (minimize, rect, color) = button(ui, "app-menu-minimize");
 		let c = rect.center();
 		ui.painter().line_segment(
 			[c + egui::vec2(-4.0, 3.0), c + egui::vec2(4.0, 3.0)],
@@ -1710,7 +1796,15 @@ fn gtk_window_controls(ui: &mut egui::Ui) {
 /// Full-width accent call to action with centred text and an optional leading icon.
 pub fn primary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
 	let p = palette(ui);
-	wide_button(ui, label, None, p.accent, Stroke::NONE, p.accent_text)
+	wide_button(
+		ui,
+		label,
+		None,
+		p.accent,
+		Stroke::NONE,
+		p.accent_text,
+		false,
+	)
 }
 pub fn primary_icon_button(
 	ui: &mut egui::Ui,
@@ -1718,7 +1812,33 @@ pub fn primary_icon_button(
 	label: &str,
 ) -> egui::Response {
 	let p = palette(ui);
-	wide_button(ui, label, Some(icon), p.accent, Stroke::NONE, p.accent_text)
+	wide_button(
+		ui,
+		label,
+		Some(icon),
+		p.accent,
+		Stroke::NONE,
+		p.accent_text,
+		false,
+	)
+}
+
+/// Accent button that takes only the space needed by its icon and label, up to the available width.
+pub(crate) fn fitting_primary_icon_button(
+	ui: &mut egui::Ui,
+	icon: crate::icons::Icon,
+	label: &str,
+) -> egui::Response {
+	let p = palette(ui);
+	wide_button(
+		ui,
+		label,
+		Some(icon),
+		p.accent,
+		Stroke::NONE,
+		p.accent_text,
+		true,
+	)
 }
 pub fn positive_icon_button(
 	ui: &mut egui::Ui,
@@ -1733,6 +1853,7 @@ pub fn positive_icon_button(
 		p.positive,
 		Stroke::NONE,
 		Color32::WHITE,
+		false,
 	)
 }
 /// Full-width neutral companion to [`primary_button`].
@@ -1750,6 +1871,7 @@ pub fn secondary_icon_button(
 		Color32::TRANSPARENT,
 		Stroke::new(1.0, p.border),
 		p.text_strong,
+		false,
 	)
 }
 pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
@@ -1761,6 +1883,7 @@ pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
 		p.raised,
 		Stroke::new(1.0, p.border),
 		p.text_strong,
+		false,
 	)
 }
 /// Width a [`secondary_button`] needs to keep its label inside the border, so a fixed
@@ -1789,13 +1912,30 @@ fn wide_button(
 	fill: Color32,
 	stroke: Stroke,
 	text: Color32,
+	fit_content: bool,
 ) -> egui::Response {
 	let label = crate::i18n::owned_control_text(label);
 	let p = palette(ui);
-	let (rect, response) =
-		ui.allocate_exact_size(egui::vec2(ui.available_width(), 44.0), egui::Sense::click());
-	response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
 	let enabled = ui.is_enabled();
+	let icon_size: f32 = if icon.is_some() { 20.0 } else { 0.0 };
+	let gap = if icon.is_some() { 10.0 } else { 0.0 };
+	let available = ui.available_width();
+	let chrome = icon_size + gap + 24.0;
+	let max_label_width = (available - chrome).max(0.0);
+	let fitted = fit_content.then(|| {
+		let mut job = egui::text::LayoutJob::simple_singleline(
+			label.clone(),
+			FontId::new(15.0, ink_family(ui, Weight::Medium, text, fill)),
+			Color32::PLACEHOLDER,
+		);
+		job.wrap = egui::text::TextWrapping::truncate_at_width(max_label_width);
+		ui.fonts_mut(|fonts| fonts.layout_job(job))
+	});
+	let width = fitted.as_ref().map_or(available, |galley| {
+		(galley.size().x + chrome).min(available)
+	});
+	let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 44.0), egui::Sense::click());
+	response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &label));
 	let fill = if !enabled {
 		fill.gamma_multiply(0.5)
 	} else if response.is_pointer_button_down_on() {
@@ -1820,15 +1960,34 @@ fn wide_button(
 			egui::StrokeKind::Outside,
 		);
 	}
-	let galley = painter.layout_no_wrap(
-		label.to_owned(),
-		FontId::new(15.0, ink_family(ui, Weight::Medium, text, fill)),
-		text,
-	);
-	let icon_size = if icon.is_some() { 20.0 } else { 0.0 };
-	let gap = if icon.is_some() { 10.0 } else { 0.0 };
-	let total = icon_size + gap + galley.size().x;
+	let galley = fitted.unwrap_or_else(|| {
+		painter.layout_no_wrap(
+			label.clone(),
+			FontId::new(15.0, ink_family(ui, Weight::Medium, text, fill)),
+			text,
+		)
+	});
+	let show_label = !fit_content || (max_label_width > 0.0 && galley.size().x <= max_label_width);
+	let label_needs_tooltip = fit_content && (!show_label || galley.elided);
+	let icon_size = if fit_content {
+		icon_size.min(rect.width())
+	} else {
+		icon_size
+	};
+	let total = icon_size
+		+ if show_label {
+			gap + galley.size().x
+		} else {
+			0.0
+		};
 	let mut x = rect.center().x - total * 0.5;
+	let clipped;
+	let painter = if fit_content {
+		clipped = painter.with_clip_rect(rect);
+		&clipped
+	} else {
+		painter
+	};
 	if let Some(icon) = icon {
 		let icon_rect = egui::Rect::from_center_size(
 			egui::pos2(x + icon_size * 0.5, rect.center().y),
@@ -1837,15 +1996,21 @@ fn wide_button(
 		crate::icons::paint(painter, icon, icon_rect, text);
 		x += icon_size + gap;
 	}
-	painter.galley(
-		egui::pos2(x, rect.center().y - galley.size().y * 0.5),
-		galley,
-		text,
-	);
+	if show_label {
+		painter.galley(
+			egui::pos2(x, rect.center().y - galley.size().y * 0.5),
+			galley,
+			text,
+		);
+	}
 	if enabled && response.hovered() {
 		ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
 	}
-	response
+	if enabled && label_needs_tooltip {
+		response.on_hover_text(label)
+	} else {
+		response
+	}
 }
 /// Deterministic fallback avatar colours drawn from the Serein palette, keyed by the display name.
 fn fallback_avatar_color(name: &str) -> Color32 {
@@ -2192,6 +2357,54 @@ mod tests {
 				}
 			}
 		}
+	}
+
+	/// Stage fill stays 75% opaque and readable with stage text on every built-in
+	/// dark and light palette, over each theme's backdrop and over a white image.
+	#[test]
+	fn stage_fill_is_readable_in_light_and_dark_themes() {
+		let mut checked_light = false;
+		let mut checked_dark = false;
+		for dark in [false, true] {
+			for variant in Variant::ALL {
+				let pal = opaque_surfaces(builtin_colors(dark, variant));
+				for bright_backdrop in [false, true] {
+					let backdrop = stage_backdrop_palette(&pal, bright_backdrop);
+					let fill = stage_fill_for(pal.chat.to_opaque(), backdrop);
+					assert_eq!(
+						fill.a(),
+						(255 * 75 / 100) as u8,
+						"75% opacity for {variant:?} dark={dark}"
+					);
+					let composite = backdrop.blend(fill);
+					assert!(
+						contrast(STAGE_TEXT, composite) >= 4.5,
+						"stage text on {variant:?} dark={dark} bright={bright_backdrop}: {composite:?}"
+					);
+					assert!(
+						contrast(STAGE_MUTED, composite) >= 4.5,
+						"muted text on {variant:?} dark={dark} bright={bright_backdrop}: {composite:?}"
+					);
+				}
+				if dark {
+					checked_dark = true;
+				} else {
+					checked_light = true;
+				}
+			}
+		}
+		assert!(checked_light && checked_dark, "both modes covered");
+		// A light chat over black gradient stops still judges the painted chat surface.
+		let mut mixed = opaque_surfaces(builtin_colors(false, Variant::Standard));
+		mixed.backdrop = Some([Color32::BLACK, Color32::BLACK]);
+		let backdrop = stage_backdrop_palette(&mixed, false);
+		let fill = stage_fill_for(mixed.chat.to_opaque(), backdrop);
+		let composite = backdrop.blend(fill);
+		assert!(contrast(STAGE_TEXT, composite) >= 4.5);
+		assert!(contrast(STAGE_MUTED, composite) >= 4.5);
+		// A dark chat that already passes keeps its hue untouched.
+		let dark = rgb(0x18181b);
+		assert_eq!(stage_fill_for(dark, dark).to_opaque(), dark);
 	}
 
 	#[test]
@@ -2791,6 +3004,17 @@ pub fn page_header(
 	ui.add_space(20.0);
 }
 
+/// `egui::Grid` cell margin that leaves `x` and `y` between neighboring cells and none around the
+/// grid. egui's own `spacing` puts half of it on every side of each cell, which insets the grid.
+pub fn grid_gaps(x: i8, y: i8) -> egui::Margin {
+	egui::Margin {
+		left: 0,
+		right: x,
+		top: 0,
+		bottom: y,
+	}
+}
+
 /// Title of a settings group, with an optional supporting line under it.
 pub fn section(ui: &mut egui::Ui, title: &str, help: Option<&str>) {
 	let title = crate::i18n::translate_if_key(title);
@@ -2919,21 +3143,33 @@ pub fn segmented(ui: &mut egui::Ui, labels: &[&str], selected: usize) -> Option<
 		.collect();
 	let height = 32.0;
 	let total = widths.iter().sum::<f32>() + 8.0;
+	// Wrap to extra rows when the group exceeds the available width.
+	let available = total.min(ui.available_width());
+	let mut positions: Vec<(f32, f32)> = Vec::with_capacity(widths.len());
+	let mut x = 4.0;
+	let mut y = 4.0;
+	for width in &widths {
+		if x + width > available - 4.0 && x > 4.0 {
+			x = 4.0;
+			y += height + 4.0;
+		}
+		positions.push((x, y));
+		x += width;
+	}
 	let (rect, base) = ui.allocate_exact_size(
-		egui::vec2(total.min(ui.available_width()), height + 8.0),
+		egui::vec2(available, y + height + 4.0),
 		egui::Sense::hover(),
 	);
 	// Interact before painting so the whole group can be drawn in one pass.
-	let mut x = rect.left() + 4.0;
 	let segments: Vec<(egui::Rect, egui::Response)> = widths
 		.iter()
 		.enumerate()
-		.map(|(index, width)| {
+		.map(|(index, _)| {
+			let (offset_x, offset_y) = positions[index];
 			let segment = egui::Rect::from_min_size(
-				egui::pos2(x, rect.top() + 4.0),
-				egui::vec2(*width, height),
+				egui::pos2(rect.left() + offset_x, rect.top() + offset_y),
+				egui::vec2(widths[index], height),
 			);
-			x += width;
 			let response = ui.interact(segment, base.id.with(index), egui::Sense::click());
 			(segment, response)
 		})

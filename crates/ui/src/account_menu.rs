@@ -465,11 +465,7 @@ impl MessagingUi {
 				ui.set_width(ui.available_width());
 				self.account_identity_card(ui, state, commands, &theme);
 				if let Some(user) = &state.user {
-					let guild = state
-						.selected
-						.and_then(|id| state.channel(id))
-						.and_then(|c| c.guild);
-					let (_, _, activities, _) = profiles::presence(state, user.id, guild);
+					let activities = profiles::account_activities(state);
 					if !activities.is_empty() {
 						ui.add_space(8.0);
 						profiles::activity_list(
@@ -1180,7 +1176,7 @@ impl MessagingUi {
 	/// Live preview, bounded field and footer actions, styled like Discord's dialog.
 	fn custom_status_editor(&mut self, ui: &mut egui::Ui, state: &State) {
 		let colors = design::palette(ui);
-		let (draft, valid, _) = self.custom_status_draft();
+		let (draft, _, _) = self.custom_status_draft();
 		egui::Frame::new()
 			.fill(colors.base)
 			.corner_radius(8)
@@ -1246,7 +1242,6 @@ impl MessagingUi {
 					);
 					ui.add(
 						egui::TextEdit::singleline(&mut self.account_menu.draft)
-							.align(egui::Align2::LEFT_CENTER)
 							.id_salt(("account-custom-status", state.generation))
 							.hint_text(crate::i18n::translate(
 								"account-menu-custom-status-editor-what-s-on-your-mind",
@@ -1258,6 +1253,7 @@ impl MessagingUi {
 				});
 			});
 		input_frame.response.labelled_by(label.id);
+		let (_, valid, _) = self.custom_status_draft();
 		ui.add_space(4.0);
 		// A bounded row: a bare right-to-left layout here takes the dialog's whole remaining
 		// height and the size never settles.

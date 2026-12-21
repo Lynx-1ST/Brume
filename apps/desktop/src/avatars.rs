@@ -85,6 +85,9 @@ fn decode_edge(key: &str) -> u32 {
 		// their own rendition edge above it; animated frames stay small either way.
 		return size.max(128);
 	}
+	if let Some((edge, _)) = ui::sharp_avatar_parts(key) {
+		return edge;
+	}
 	if key.starts_with("anim:")
 		|| key.starts_with("embed:")
 		|| key.starts_with("gif:")
@@ -724,7 +727,9 @@ fn cdn_url(key: &str) -> Option<String> {
 		}
 		return match format {
 			"1" | "2" => Some(format!("https://cdn.discordapp.com/stickers/{id}.png")),
-			"4" => Some(format!("https://media.discordapp.net/stickers/{id}.gif")),
+			"4" => Some(format!(
+				"https://media.discordapp.net/stickers/{id}.gif?lossless=true"
+			)),
 			"3" if key.starts_with("embed:") => {
 				Some(format!("https://cdn.discordapp.com/stickers/{id}.json"))
 			}
@@ -791,6 +796,11 @@ fn cdn_url(key: &str) -> Option<String> {
 	if let Some((id, size)) = key.strip_prefix("anim:").and_then(custom_emoji) {
 		return (id.0 != 0)
 			.then(|| format!("https://cdn.discordapp.com/emojis/{id}.gif?size={size}"));
+	}
+	// A sharper still avatar is the same picture asked for at a larger size.
+	if let Some((edge, avatar)) = ui::sharp_avatar_parts(key) {
+		let url = cdn_url(avatar)?;
+		return Some(format!("{}{edge}", url.strip_suffix("128")?));
 	}
 	if let Some(value) = key.strip_prefix("banner-") {
 		let (id, hash) = value.split_once('-')?;
@@ -897,9 +907,36 @@ fn media_urls(rendition: &Rendition) -> Option<MediaUrls> {
 	let source = rendition.source.as_str();
 	let size = rendition.size;
 	let path = source.split(['?', '#']).next().unwrap_or(source);
-	let webp = path
-		.rsplit_once('.')
-		.is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("webp"));
+	// Reconstruct a bounded CDN request, dropping any caller-provided query.
+	// A preview's size must not cap the texture used on high-density displays.
+	if let Some(file) = path.strip_prefix("https://cdn.discordapp.com/emojis/") {
+		let (id, extension) = file.split_once('.')?;
+		if id.starts_with('0') || !id.bytes().all(|b| b.is_ascii_digit()) {
+			return None;
+		}
+		let id: Id = id.parse().ok()?;
+		if !matches!(extension, "png" | "gif" | "webp") {
+			return None;
+		}
+		let side = size.longest().next_power_of_two().clamp(128, 256);
+		let animated = if extension == "webp" && rendition.motion == Motion::Animated {
+			"&animated=true"
+		} else {
+			""
+		};
+		return Some(MediaUrls {
+			primary: format!(
+				"https://cdn.discordapp.com/emojis/{id}.{extension}?size={side}&lossless=true{animated}"
+			),
+			fallback: None,
+		});
+	}
+	let has_extension = |name: &str| {
+		path.rsplit_once('.')
+			.is_some_and(|(_, extension)| extension.eq_ignore_ascii_case(name))
+	};
+	let webp = has_extension("webp");
+	let avif = has_extension("avif");
 	let provider = (model::valid_gif_url(source) && path.ends_with(".gif"))
 		|| (model::valid_gif_preview(source)
 			&& (path.ends_with(".gif") || path.ends_with(".webp")));
@@ -936,10 +973,33 @@ fn media_urls(rendition: &Rendition) -> Option<MediaUrls> {
 			proxy_url(source, size, ProxyFormat::AnimatedWebp),
 			proxy_url(source, size, ProxyFormat::Gif),
 		),
-		Motion::Animated => (
-			proxy_url(source, size, ProxyFormat::Gif),
-			direct_gif(source, size),
-		),
+		// The decoder reads no AVIF, so neither a GIF rendition nor the original is a fallback.
+		Motion::Animated if avif => (proxy_url(source, size, ProxyFormat::AnimatedWebp), None),
+		Motion::Animated => {
+			let proxy = proxy_url(source, size, ProxyFormat::Gif);
+			let original = direct_gif(source, size);
+			// Avoid a second palette conversion on GIFs uploaded as artwork.
+			if rendition.lane == Lane::Inline
+				&& path.contains("/attachments/")
+				&& path
+					.rsplit('/')
+					.next()
+					.and_then(|file| file.strip_suffix(".gif"))
+					.and_then(|stem| {
+						stem.strip_prefix("sticker-")
+							.or_else(|| stem.strip_prefix("emoji-"))
+					})
+					.is_some_and(|id| {
+						id.bytes().all(|b| b.is_ascii_digit())
+							&& id.parse::<u64>().is_ok_and(|n| n != 0)
+					})
+				&& original.is_some()
+			{
+				(original, proxy)
+			} else {
+				(proxy, original)
+			}
+		}
 	};
 	#[cfg(target_os = "windows")]
 	if rendition.lane == Lane::Viewer
@@ -1185,6 +1245,12 @@ fn disk_key(key: &str) -> Option<String> {
 		return None;
 	}
 	let url = cdn_url(key)?;
+	if lottie_key(key) {
+		return Some(format!(
+			"embed-{:x}",
+			Sha256::digest(format!("{url}#raster320"))
+		));
+	}
 	if key.starts_with("anim:")
 		|| key.starts_with("embed:")
 		|| key.starts_with("media:")
@@ -1946,7 +2012,7 @@ fn render_lottie(bytes: &[u8]) -> Option<Vec<u8>> {
 	{
 		return None;
 	}
-	let scale = 160.0 / animation.width.max(animation.height) as f32;
+	let scale = 320.0 / animation.width.max(animation.height) as f32;
 	let frame = Renderer::default()
 		.render_frame(
 			&animation,
@@ -3061,11 +3127,23 @@ mod tests {
 
 	#[test]
 	fn sticker_urls_and_decode_budgets_are_scoped() {
+		let old = "media:ia:256x256:https://cdn.discordapp.com/emojis/123.gif?size=48&name=wave";
+		assert_eq!(
+			super::cdn_url(old).as_deref(),
+			Some("https://cdn.discordapp.com/emojis/123.gif?size=256&lossless=true")
+		);
+		assert!(super::cdn_url(&old.replace("123.gif", "123/4.gif")).is_none());
+		assert!(super::cdn_url(&old.replace("123.gif", "123.svg")).is_none());
+		let gif = "media:ia:256x256:https://media.discordapp.net/attachments/12/34/sticker-56.gif?ex=123&width=80";
+		assert_eq!(
+			super::cdn_url(gif).as_deref(),
+			Some("https://cdn.discordapp.com/attachments/12/34/sticker-56.gif?ex=123")
+		);
 		for prefix in ["embed", "anim"] {
 			for format in [1, 2, 4] {
 				let key = format!("{prefix}:sticker-7-{format}");
 				let expected = if format == 4 {
-					"https://media.discordapp.net/stickers/7.gif"
+					"https://media.discordapp.net/stickers/7.gif?lossless=true"
 				} else {
 					"https://cdn.discordapp.com/stickers/7.png"
 				};
@@ -3107,7 +3185,7 @@ mod tests {
 			super::decode(&png, &Budget::legacy(ui::EMBED_EDGE))
 				.unwrap()
 				.resolution(),
-			[160, 160]
+			[320, 320]
 		);
 		assert!(super::render_lottie(&vec![b' '; super::MAX_LOTTIE_ENCODED + 1]).is_none());
 	}
@@ -3596,6 +3674,30 @@ mod tests {
 		);
 		assert!(cdn_url("member-banner-2-0-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").is_none());
 		assert_eq!(
+			cdn_url("sharp-avatar-256-1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap(),
+			"https://cdn.discordapp.com/avatars/1/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png?size=256"
+		);
+		assert_eq!(
+			cdn_url("sharp-avatar-512-member-avatar-2-1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap(),
+			"https://cdn.discordapp.com/guilds/2/users/1/avatars/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png?size=512"
+		);
+		let hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+		for bad in [
+			format!("sharp-avatar-200-1-{hash}"),
+			format!("sharp-avatar-1024-1-{hash}"),
+			format!("sharp-avatar-8-1-{hash}"),
+			format!("sharp-avatar-+256-1-{hash}"),
+			format!("sharp-avatar-0256-1-{hash}"),
+			format!("sharp-avatar-256-1-{hash}/"),
+			format!("sharp-avatar-256-1-a_{hash}"),
+			format!("sharp-avatar-256-member-avatar-2-1-a_{hash}"),
+			format!("sharp-avatar-256-banner-1-{hash}"),
+			"sharp-avatar-256-default-1".to_owned(),
+			format!("sharp-avatar-256-sharp-avatar-256-1-{hash}"),
+		] {
+			assert!(cdn_url(&bad).is_none(), "{bad}");
+		}
+		assert_eq!(
 			cdn_url("badge-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap(),
 			"https://cdn.discordapp.com/badge-icons/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png?size=64"
 		);
@@ -3728,6 +3830,17 @@ mod tests {
 		assert!(decode(&vec![0; MAX_ENCODED + 1], &legacy(128)).is_none());
 		assert!(decode(b"not an image", &legacy(128)).is_none());
 		assert!(decode(&png(257, 1), &legacy(128)).is_none());
+		// A sharper avatar decodes at the edge it asked for, which the 128 px budget would refuse.
+		for edge in [256, 512] {
+			let key = format!("sharp-avatar-{edge}-1-{hash}");
+			assert_eq!(decode_edge(&key), edge);
+			assert_eq!(
+				decode(&png(edge, edge), &budget(&key))
+					.unwrap()
+					.resolution(),
+				[edge as usize; 2]
+			);
+		}
 		let bytes = png(256, 256);
 		assert_eq!(
 			decode(&bytes, &legacy(128)).unwrap().resolution(),
@@ -4089,6 +4202,24 @@ fn provider_clip_stills_fetch_the_clip_and_unknown_hosts_stay_unfetched() {
 	assert_eq!(still(proxied), Some((proxied.to_owned(), None)));
 	assert!(is_isobmff(b"\0\0\0\x18ftypmp42"));
 	assert!(decode(b"\0\0\0\x18ftypmp42 not a clip", &budget("gif:x")).is_none());
+}
+
+#[test]
+fn an_animated_avif_goes_through_the_proxy_as_animated_webp_without_a_gif_fallback() {
+	let source = "https://cdn.discordapp.com/attachments/1/2/synthetic.avif?ex=abc&is=def&hm=ghi";
+	let animated =
+		media_urls(&Rendition::parse(&format!("media:ia:320x240:{source}")).unwrap()).unwrap();
+	assert!(
+		animated
+			.primary
+			.starts_with("https://media.discordapp.net/attachments/1/2/synthetic.avif?")
+	);
+	assert!(
+		animated
+			.primary
+			.ends_with("format=webp&animated=true&width=320&height=240")
+	);
+	assert!(animated.fallback.is_none());
 }
 
 #[test]

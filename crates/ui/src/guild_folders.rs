@@ -357,7 +357,14 @@ fn guild_voice(
 impl MessagingUi {
 	fn guild_rail_name(&mut self, response: &egui::Response, state: &State, guild: &model::Guild) {
 		let voice = guild_voice(state, guild.id, false);
-		if voice.clone().next().is_none() {
+		// Member totals come only from a member list already loaded for this server.
+		let counts = state
+			.members
+			.as_ref()
+			.filter(|list| list.guild == Some(guild.id))
+			.map(crate::profiles::member_counts);
+		let has_counts = counts.is_some_and(|(online, total)| online.is_some() || total.is_some());
+		if voice.clone().next().is_none() && !has_counts {
 			design::rail_name(response, &guild.name);
 			return;
 		}
@@ -381,6 +388,28 @@ impl MessagingUi {
 			.show(|ui| {
 				ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
 				ui.label(design::semibold(ui, &guild.name, 14.0));
+				if let Some((online, total)) = counts {
+					let count_text = |key: &str, count: u64| {
+						crate::i18n::translate_count(
+							key,
+							usize::try_from(count.min(u64::from(u32::MAX))).unwrap_or(usize::MAX),
+							&[],
+						)
+					};
+					let mut parts: Vec<String> = Vec::new();
+					if let Some(online) = online {
+						parts.push(count_text("guild-tag-online", online));
+					}
+					if let Some(total) = total {
+						parts.push(count_text("member-total-count", total));
+					}
+					if !parts.is_empty() {
+						ui.label(
+							design::medium(ui, parts.join(" · "), 12.0)
+								.color(design::palette(ui).muted),
+						);
+					}
+				}
 				for (icon, streaming) in [(Icon::Speaker, false), (Icon::ScreenShare, true)] {
 					let entries = guild_voice(state, guild.id, streaming);
 					if entries.clone().next().is_none() {
@@ -674,7 +703,9 @@ impl MessagingUi {
 								if open { 0 } else { count },
 								colors.base,
 							);
-							let name = folder.name.as_deref().unwrap_or("Server folder");
+							let name = folder.name.clone().unwrap_or_else(|| {
+								crate::i18n::translate("guild-folders-server-folder")
+							});
 							response.widget_info(|| {
 								egui::WidgetInfo::labeled(
 									egui::Role::Button,
@@ -1048,7 +1079,6 @@ impl MessagingUi {
 					crate::dialog::input(
 						ui,
 						egui::TextEdit::singleline(name)
-							.align(egui::Align2::LEFT_CENTER)
 							.hint_text(crate::i18n::translate(
 								"guild-folders-server-folders-folder-name",
 							))
@@ -1185,6 +1215,7 @@ mod tests {
 			member_list_id: None,
 			message_count: None,
 			tags: None,
+			owner: None,
 		});
 		state.permissions.guilds.insert(
 			Id(11),
@@ -1252,7 +1283,10 @@ mod tests {
 			} else {
 				"guild-folders-mentions-below"
 			});
-			let server_name = format!("Server {}", state.guild(destination).unwrap().name);
+			let server_name = crate::i18n::translate_args(
+				"avatars-server-label",
+				&[("name", &state.guild(destination).unwrap().name)],
+			);
 			let mut time = 0.0;
 			let mut frame = |events, initialize| {
 				let mut viewport = egui::Rect::NOTHING;
@@ -1583,6 +1617,9 @@ mod tests {
 						name: "Synthetic server".into(),
 						icon: None,
 						emojis: None,
+						premium_tier: None,
+						premium_subscription_count: None,
+						premium_progress_bar_enabled: None,
 					})
 					.collect(),
 				guild_folders: Some(settings),

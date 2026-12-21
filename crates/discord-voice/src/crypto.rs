@@ -10,8 +10,10 @@ use zeroize::Zeroize;
 pub(crate) const MODE: &str = "aead_xchacha20_poly1305_rtpsize";
 pub(crate) const MAX_PACKET: usize = 4096;
 pub(crate) const MAX_SIGNAL: usize = 64 * 1024;
+#[cfg(test)]
 pub(crate) const MARKER_BYTES: [u8; 2] = [0xFA, 0xFA];
 
+#[cfg(test)]
 pub(crate) fn is_dave_frame(frame: &[u8]) -> bool {
 	fn uleb(bytes: &mut &[u8]) -> Option<u32> {
 		let mut value = 0;

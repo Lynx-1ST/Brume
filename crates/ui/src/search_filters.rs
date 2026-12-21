@@ -1414,6 +1414,7 @@ mod tests {
 			kind: 0,
 			position: 0,
 			name: "chat".into(),
+			owner: None,
 			user_limit: None,
 			bitrate: None,
 			slowmode: 0,

@@ -12619,6 +12619,7 @@ mod composer_tests {
 				status: Some("online".into()),
 				custom_status: None,
 				activities: vec![],
+				status_emoji: None,
 				clients: model::ClientPlatforms::default(),
 			}))
 		};

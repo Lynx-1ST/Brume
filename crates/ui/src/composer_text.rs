@@ -125,9 +125,8 @@ struct Inline {
 	label: Option<Arc<egui::Galley>>,
 	background: Color32,
 	image: Option<Image<'static>>,
-	/// Bundled Unicode emoji; its raster is looked up at paint, so arriving rasters need no
-	/// relayout.
-	unicode: Option<Box<str>>,
+	/// Twemoji cell, resolved when painted: its texture can be released between frames.
+	emoji: Option<usize>,
 	asset: Option<model::ImageShare>,
 	icon: Option<crate::icons::Icon>,
 	game_icon: Option<String>,
@@ -333,7 +332,7 @@ impl Layout {
 			let mut label = None;
 			let mut background = colors.accent.gamma_multiply(0.12);
 			let mut image = None;
-			let mut unicode = None;
+			let mut cell = None;
 			let mut asset = None;
 			let mut icon = None;
 			let mut game_icon = None;
@@ -412,8 +411,8 @@ impl Layout {
 				len
 			} else {
 				let grapheme = tail.graphemes(true).next().expect("nonempty tail");
-				artwork = emoji::artwork(ui.ctx(), grapheme).is_some();
-				unicode = artwork.then(|| grapheme.into());
+				cell = emoji::artwork(ui.ctx(), grapheme);
+				artwork = cell.is_some();
 				grapheme.len()
 			};
 			let label = label.map(|(text, color)| {
@@ -439,7 +438,7 @@ impl Layout {
 					label,
 					background,
 					image,
-					unicode,
+					emoji: cell,
 					asset,
 					icon,
 					game_icon,
@@ -570,12 +569,10 @@ impl Layout {
 					label.clone(),
 					Color32::PLACEHOLDER,
 				);
-			} else if let Some(image) = inline
-				.unicode
-				.as_deref()
-				.and_then(|text| emoji::image(ui.ctx(), text, emoji::inline_size(ui)))
-				.or_else(|| inline.image.clone())
-			{
+			} else if let Some(image) = match inline.emoji {
+				Some(cell) => emoji::image_cell(ui.ctx(), "", cell, emoji::inline_size(ui)),
+				None => inline.image.clone(),
+			} {
 				let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
 				child.set_clip_rect(clip);
 				image.paint_at(
@@ -1217,11 +1214,11 @@ mod tests {
 			.drop_without_applying_deltas();
 		};
 		frame(&mut layout);
-		assert!(layout.inlines.iter().any(|inline| inline.unicode.is_some()));
+		assert!(layout.inlines.iter().any(|inline| inline.emoji.is_some()));
 		emoji::run_jobs(&ctx);
 		frame(&mut layout);
 		frame(&mut layout);
-		assert!(layout.inlines.iter().all(|inline| inline.unicode.is_none()));
+		assert!(layout.inlines.iter().all(|inline| inline.emoji.is_none()));
 	}
 
 	/// #918: right-to-left drafts read in visual order, and the caret and pointer follow it.

@@ -1335,6 +1335,7 @@ impl State {
 			&& self.user_blocked(message.author.id) != Some(true)
 			&& self.user_ignored(message.author.id) != Some(true)
 			&& self.notification_allowed_for(message.channel, mention);
+		let mut evicted = Vec::new();
 		{
 			let activity = &mut self.read_state.activity;
 			// ponytail: retain 4096 observed messages; counts become a lower bound after eviction.
@@ -1346,6 +1347,7 @@ impl State {
 					&& !covered
 				{
 					Activity::decrement_observed(&mut activity.observed_counts, channel, mention);
+					evicted.push((channel, mention));
 				}
 			}
 			activity.observed.push_back((
@@ -1358,6 +1360,12 @@ impl State {
 			let counts = activity.observed_counts.entry(message.channel).or_default();
 			counts.0 += 1;
 			counts.1 += u32::from(mention);
+		}
+		// Rail badges count server mentions and unread direct messages, whichever channel this is.
+		if evicted.into_iter().any(|(channel, mention)| {
+			mention || self.channel(channel).is_none_or(|c| c.guild.is_none())
+		}) {
+			self.refresh_rail();
 		}
 		if !allowed {
 			return;
@@ -1454,6 +1462,7 @@ mod tests {
 				.map(|id| Channel {
 					user_limit: None,
 					bitrate: None,
+					topic: None,
 					slowmode: 0,
 					id: Id(id),
 					guild: Some(Id(1)),

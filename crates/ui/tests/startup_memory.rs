@@ -22,6 +22,16 @@ fn font_install() {
 }
 
 #[test]
+#[ignore = "release component benchmark; one warmup and five measured installations"]
+fn emoji_install() {
+	let backend = ui::emoji::Backend {
+		rasterize: std::sync::Arc::new(|_, _| None),
+		on_worker_start: || {},
+	};
+	measure(|ctx| ui::emoji::install(ctx, backend.clone()));
+}
+
+#[test]
 #[ignore = "release component benchmark; one warmup and five measured frame batches"]
 fn settled_font_frames() {
 	let ctx = egui::Context::default();

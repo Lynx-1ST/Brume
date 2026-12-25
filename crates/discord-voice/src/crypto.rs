@@ -9,7 +9,11 @@ use zeroize::Zeroize;
 
 pub(crate) const MODE: &str = "aead_xchacha20_poly1305_rtpsize";
 pub(crate) const MAX_PACKET: usize = 4096;
-pub(crate) const MAX_SIGNAL: usize = 64 * 1024;
+/// Most people in one encrypted call. Every one of them is part of the MLS group, so the
+/// list cannot be shortened the way the interface shortens its own.
+pub(crate) const MAX_MEMBERS: usize = 4096;
+/// An MLS welcome carries the whole group, a few hundred bytes for each member.
+pub(crate) const MAX_SIGNAL: usize = 2 * 1024 * 1024;
 #[cfg(test)]
 pub(crate) const MARKER_BYTES: [u8; 2] = [0xFA, 0xFA];
 
@@ -62,7 +66,6 @@ pub(crate) fn is_dave_frame(frame: &[u8]) -> bool {
 	}
 	true
 }
-pub(crate) use client_core::voice::MAX_PARTICIPANTS;
 
 /// The voice server ended this device's session on purpose; rejoining automatically is wrong.
 pub const DISCONNECTED_BY_DISCORD: &str = "Discord disconnected this device from the call";
@@ -538,7 +541,7 @@ impl Dave {
 			.is_some_and(|ids| ids.contains(&user))
 	}
 	pub fn connect(&mut self, users: &[u64]) -> Result<bool, &'static str> {
-		if users.len() > MAX_PARTICIPANTS
+		if users.len() > MAX_MEMBERS
 			|| users.iter().any(|user| {
 				*user == 0
 					|| self
@@ -550,7 +553,7 @@ impl Dave {
 		let mut next = self.participants.clone();
 		for user in users {
 			if !next.contains(user) {
-				if next.len() == MAX_PARTICIPANTS {
+				if next.len() == MAX_MEMBERS {
 					return Err(client_core::voice::CALL_FULL);
 				}
 				next.push(*user);
@@ -671,7 +674,7 @@ impl Dave {
 			.process_proposals(operation, data, Some(&self.participants))
 			.map_err(|_| "DAVE proposal validation failed")?;
 		if let Some(group) = self.session.group()
-			&& (group.pending_proposals().count() > MAX_PARTICIPANTS * 2
+			&& (group.pending_proposals().count() > MAX_MEMBERS * 2
 				|| group.pending_proposals().any(|p| {
 					!matches!(p.proposal(), Proposal::Add(_) | Proposal::Remove(_))
 						|| *p.sender() != Sender::External(SenderExtensionIndex::new(0))
@@ -771,7 +774,7 @@ impl Dave {
 			.ok_or("DAVE members are missing")?;
 		if group.group_id().as_slice() != self.channel.to_be_bytes()
 			|| ids.is_empty()
-			|| ids.len() > MAX_PARTICIPANTS
+			|| ids.len() > MAX_MEMBERS
 			|| !ids.contains(&self.own)
 			|| ids.iter().any(|id| !self.contains(*id))
 			|| ids.iter().enumerate().any(|(i, id)| ids[..i].contains(id))

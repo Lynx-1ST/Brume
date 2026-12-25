@@ -324,7 +324,7 @@ fn pip_label(state: &State, channel: Id, source: StageFocus) -> String {
 	match source {
 		StageFocus::LocalScreen => i18n::translate("voice-pip-own"),
 		StageFocus::Stream(user) => {
-			let name = crate::voice::participant_name(state, channel, user).unwrap_or("");
+			let name = crate::voice::channel_participant_name(state, channel, user).unwrap_or("");
 			i18n::translate_args("voice-pip-remote", &[("name", name)])
 		}
 		StageFocus::Participant(_) => String::new(),

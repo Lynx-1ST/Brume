@@ -1408,6 +1408,7 @@ mod tests {
 			kind: 0,
 			position: 0,
 			name: "chat".into(),
+			topic: None,
 			owner: None,
 			user_limit: None,
 			bitrate: None,

@@ -145,7 +145,7 @@ impl Updater {
 				self.demo_available = true;
 				view.log = demo_log();
 				self.status =
-					"Synthetic preview: Serein 99.0.0 is available. No network request was made."
+					"Synthetic preview: Brume 99.0.0 is available. No network request was made."
 						.into();
 			}
 			if download && self.demo_available {

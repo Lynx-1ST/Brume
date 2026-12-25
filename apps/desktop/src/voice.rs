@@ -385,7 +385,8 @@ impl CallCues {
 			self.pending_initial_remote = suppress_local_join && !suppress_membership;
 		}
 		let cue = local_join.then_some(Sound::UserJoin);
-		if !gateway_connected {
+		// Someone always comes and goes in a crowd, so a call past the tracked size is quiet.
+		if !gateway_connected || participants.len() > voice::MAX_PARTICIPANTS {
 			self.peers = None;
 			return cue;
 		}
@@ -2849,6 +2850,20 @@ pub fn debug_call_cues_check() {
 		offline_answer.poll_with_policy(true, true, owner.user, &[owner, peer], true, false),
 		None
 	);
+	// Muting moves a person to the end of the list, which in a crowd is past the tracked size.
+	let mut crowd: Vec<_> = (100..350)
+		.map(|user| voice::Participant {
+			user: Id(user),
+			..peer
+		})
+		.collect();
+	let mut crowded = CallCues::default();
+	assert_eq!(
+		crowded.poll(true, true, owner.user, &crowd),
+		Some(Sound::UserJoin)
+	);
+	crowd.rotate_left(1);
+	assert_eq!(crowded.poll(true, true, owner.user, &crowd), None);
 	// Stage suppresses local and membership cues, including an early answer.
 	let mut stage = CallCues::default();
 	assert_eq!(
@@ -4643,6 +4658,7 @@ mod tests {
 		state.channels.push(model::Channel {
 			user_limit: None,
 			bitrate: None,
+			topic: None,
 			slowmode: 0,
 			id: Id(38),
 			guild: Some(Id(10)),
@@ -4743,6 +4759,7 @@ mod tests {
 		state.channels.push(model::Channel {
 			user_limit: None,
 			bitrate: None,
+			topic: None,
 			slowmode: 0,
 			id: Id(38),
 			guild: Some(Id(10)),

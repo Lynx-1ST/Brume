@@ -1926,6 +1926,7 @@ mod tests {
 				users: if slot == 0 { vec![] } else { vec![target.id] },
 				nonce: 1,
 				slot,
+				dispatch: None,
 			});
 			let mut updated = row.clone();
 			updated.nick = Some(String::new());

@@ -254,14 +254,6 @@ pub(crate) fn prefetch_cell(ctx: &Context, cell: usize, size: f32) {
 	}
 }
 
-pub(crate) fn button(ctx: &Context, emoji: &str, text: String) -> egui::Button<'static> {
-	if let Some(image) = image(ctx, emoji, 18.0) {
-		egui::Button::image_and_text(image, text).image_tint_follows_text_color(false)
-	} else {
-		egui::Button::new(format!("{emoji} {text}"))
-	}
-}
-
 pub(crate) fn blank(ctx: &Context, size: f32) -> Image<'static> {
 	let id = egui::Id::unique("emoji-blank");
 	let texture = ctx.data(|data| data.get_temp::<TextureHandle>(id));
@@ -442,4 +434,10 @@ pub(crate) fn install_rasteriser_for_tests(ctx: &Context, succeeds: bool) {
 #[cfg(test)]
 pub(crate) fn run_jobs(ctx: &Context) {
 	raster::run_jobs(ctx);
+}
+
+/// Number of painted emoji rasters queued in tests.
+#[cfg(test)]
+pub(crate) fn pending_rasters(ctx: &Context) -> usize {
+	raster::pending_rasters(ctx)
 }

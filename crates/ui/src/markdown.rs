@@ -7391,13 +7391,13 @@ mod tests {
 		};
 		frame(vec![]).drop_without_applying_deltas();
 		assert_eq!(
-			crate::emoji::loaded_rows(&ctx),
+			crate::emoji::pending_rasters(&ctx),
 			0,
 			"a clipped emoji loads no art"
 		);
 		hidden.set(false);
 		let output = frame(vec![]);
-		assert_eq!(crate::emoji::loaded_rows(&ctx), 1);
+		assert_eq!(crate::emoji::pending_rasters(&ctx), 1);
 		assert!(
 			output.shapes.iter().any(|shape| matches!(&shape.shape,
 			egui::Shape::Text(text) if text.galley.text() == ":synthetic:")),

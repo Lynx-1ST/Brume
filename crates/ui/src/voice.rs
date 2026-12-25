@@ -9911,7 +9911,7 @@ mod tests {
 			let mut state = test_support::stage_demo_state(speaker);
 			let channel = Id(25);
 			let call = state.voice.active.as_mut().unwrap();
-			call.watching[0] = Some(Id(2));
+			call.watching = vec![Id(2)];
 			let texture = ctx.load_texture(
 				"stage-stream-test",
 				egui::ColorImage::filled([16, 9], egui::Color32::WHITE),
@@ -9921,11 +9921,12 @@ mod tests {
 				voice_focus: Some(StageFocus::Stream(Id(2))),
 				..Default::default()
 			};
-			view.voice_streams[0] = WatchedStream {
-				streamer: Some(Id(2)),
+			view.voice_stream_views = vec![StreamView {
+				user: Id(2),
 				texture: Some(egui::load::SizedTexture::from_handle(&texture)),
 				status: "",
-			};
+				viewers: None,
+			}];
 			let page = egui::vec2(1000.0, 640.0);
 			let button = egui::pos2(
 				page.x - STAGE_MARGIN - 24.0,

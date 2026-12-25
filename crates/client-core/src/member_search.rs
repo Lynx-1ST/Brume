@@ -429,7 +429,11 @@ impl State {
 							.apply_author_memberships(|id| memberships.get(&id).copied());
 					}
 				}
-				view.rows = rows;
+				if request.slot == CHANNEL_EDITOR {
+					self.channel_actions.member_lookup.rows = rows;
+				} else {
+					self.member_search[request.slot].rows = rows;
+				}
 			}
 			Ok(_) => {
 				view.error = Some("Member search exceeded its safety limit");

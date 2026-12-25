@@ -71,10 +71,6 @@ pub fn install(ctx: &Context, backend: Backend) {
 	entries();
 }
 
-pub(crate) fn ready(ctx: &Context) -> bool {
-	raster::service(ctx).is_some()
-}
-
 /// For layout caches: changes when Unicode emoji start laying out differently, because the
 /// service was installed or an emoji's artwork failed and now lays out as text.
 pub(crate) fn layout_revision(ctx: &Context) -> Option<usize> {

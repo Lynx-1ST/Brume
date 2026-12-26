@@ -4328,6 +4328,11 @@ updates-update-log-in-this-update = In this update
 # Context: update_settings
 updates-update-settings-update-checks-are-disabled-in-debug-builds = Update checks are disabled in debug builds.
 
+updates-helper-exited-with-code = The update helper exited before it was ready (exit code { $code }). Brume will remain open.
+updates-helper-exited = The update helper exited before it was ready. Brume will remain open.
+updates-helper-did-not-start-within-seconds = The update helper did not start within { $seconds } seconds. Brume will remain open.
+updates-helper-output = Helper output: { $output }
+
 ## crates/ui/src/user_menu.rs
 # Context: contents
 user-menu-contents-add-friend-nickname = Add Friend Nickname

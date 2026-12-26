@@ -4306,6 +4306,11 @@ updates-update-log-in-this-update = Trong bản cập nhật này
 # Context: update_settings
 updates-update-settings-update-checks-are-disabled-in-debug-builds = Kiểm tra cập nhật bị vô hiệu hóa trong bản dựng gỡ lỗi.
 
+updates-helper-exited-with-code = Trình trợ giúp cập nhật đã thoát trước khi sẵn sàng (mã thoát { $code }). Brume sẽ vẫn mở.
+updates-helper-exited = Trình trợ giúp cập nhật đã thoát trước khi sẵn sàng. Brume sẽ vẫn mở.
+updates-helper-did-not-start-within-seconds = Trình trợ giúp cập nhật không khởi động trong { $seconds } giây. Brume sẽ vẫn mở.
+updates-helper-output = Đầu ra của trình trợ giúp: { $output }
+
 ## crates/ui/src/user_menu.rs
 # Context: contents
 user-menu-contents-add-friend-nickname = Thêm biệt danh bạn bè

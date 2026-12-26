@@ -863,7 +863,7 @@ mod tests {
 			panic!()
 		};
 		let large = |id| User {
-			username: Some("x".repeat(100 * 1024).into()),
+			username: Some("x".repeat(100 * 1024)),
 			..user(id)
 		};
 		state

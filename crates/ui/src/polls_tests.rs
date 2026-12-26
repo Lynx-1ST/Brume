@@ -318,7 +318,7 @@ fn a_voter_list_cut_at_the_byte_limit_says_so() {
 		.map(|id| {
 			let mut user = message.author.clone();
 			user.id = model::Id(id);
-			user.username = Some("x".repeat(100 * 1024).into());
+			user.username = Some("x".repeat(100 * 1024));
 			user
 		})
 		.collect();

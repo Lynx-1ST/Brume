@@ -1787,7 +1787,7 @@ fn demo_members(
 			let mut member = members[0].clone();
 			member.user.id = model::Id(id);
 			member.user.name = name.into();
-			member.user.username = Some(format!("demo_{id}").into());
+			member.user.username = Some(format!("demo_{id}"));
 			member.user.kind = if id == 9003 {
 				model::AccountKind::VerifiedBot
 			} else {
@@ -4476,10 +4476,11 @@ impl Desktop {
 					channel,
 					guild,
 					request,
+					..
 				} => Event::ApplicationCommands {
 					channel,
 					request,
-					result: Ok(slash_demo::catalog(guild)),
+					result: Ok((slash_demo::catalog(guild), None)),
 				},
 				Command::Interaction(request) => {
 					if matches!(

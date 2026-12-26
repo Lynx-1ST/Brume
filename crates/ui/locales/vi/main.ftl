@@ -4223,6 +4223,27 @@ toasts-show-dismiss = Ẩn
 ## crates/ui/src/updates.rs
 # Context: shows_update_banner
 updates-shows-update-banner-on-top = Trên cùng
+# Host-owned updater status
+updates-not-checked = Chưa kiểm tra bản cập nhật.
+updates-status-channel-not-checked = Chưa kiểm tra bản cập nhật trên kênh này.
+updates-status-demo-available = Bản xem trước thử nghiệm: đã có Brume 99.0.0. Không gửi yêu cầu mạng nào.
+updates-status-demo-ready = Bản xem trước thử nghiệm: bản cập nhật đã sẵn sàng để khởi động lại. Không tải xuống tệp nào.
+updates-status-demo-restart = Bản xem trước thử nghiệm: đã mô phỏng khởi động lại. Bản cài đặt không thay đổi.
+updates-status-preferences-required = Tải tùy chọn cập nhật hoặc chọn thiết lập cập nhật để bật kiểm tra.
+updates-status-downloaded = Đã tải xuống và xác minh bản cập nhật. Hãy khởi động lại khi bạn sẵn sàng.
+updates-status-ready = Bản cập nhật đã sẵn sàng. Đóng Brume để cài đặt và khởi động lại.
+updates-status-worker-stopped = Tiến trình cập nhật đã dừng. Vui lòng thử lại.
+updates-status-preparing = Đang chuẩn bị khởi động lại…
+updates-status-downloading = Đang tải xuống Brume { $version }…
+updates-status-rate-limited = Vui lòng đợi một phút giữa các lần kiểm tra cập nhật.
+updates-status-checking = Đang kiểm tra bản cập nhật…
+updates-status-up-to-date = Brume đã là phiên bản mới nhất trên kênh này.
+updates-status-available-flatpak = Đã có Brume { $version }. Hãy cập nhật bằng `{ $command }` hoặc trung tâm phần mềm.
+updates-status-available-nix = Đã có Brume { $version }. Hãy cập nhật qua Nix.
+updates-status-available-command = Đã có Brume { $version }. Chạy `{ $command }` để cập nhật.
+updates-status-available = Đã có Brume { $version }.
+updates-status-failed = Cập nhật thất bại: { $detail }
+
 # Context: shows_update_banner
 updates-shows-update-banner-restart-to-update = Khởi động lại để cập nhật
 # Context: shows_update_banner

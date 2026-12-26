@@ -4245,6 +4245,27 @@ toasts-show-dismiss = Dismiss
 ## crates/ui/src/updates.rs
 # Context: shows_update_banner
 updates-shows-update-banner-on-top = on top
+# Host-owned updater status
+updates-not-checked = Updates have not been checked yet.
+updates-status-channel-not-checked = Updates have not been checked on this channel yet.
+updates-status-demo-available = Synthetic preview: Brume 99.0.0 is available. No network request was made.
+updates-status-demo-ready = Synthetic preview: update ready to restart. No files were downloaded.
+updates-status-demo-restart = Synthetic preview: restart simulated. No installation was changed.
+updates-status-preferences-required = Load update preferences or choose your update settings to enable checking.
+updates-status-downloaded = Update downloaded and verified. Restart when you are ready.
+updates-status-ready = Update ready. Close Brume to install and restart.
+updates-status-worker-stopped = The update worker stopped. Please try again.
+updates-status-preparing = Preparing to restart…
+updates-status-downloading = Downloading Brume { $version }…
+updates-status-rate-limited = Please wait one minute between update checks.
+updates-status-checking = Checking for updates…
+updates-status-up-to-date = Brume is up to date on this channel.
+updates-status-available-flatpak = Brume { $version } is available. Update with `{ $command }` or your Software center.
+updates-status-available-nix = Brume { $version } is available. Update it through Nix.
+updates-status-available-command = Brume { $version } is available. Run `{ $command }` to update.
+updates-status-available = Brume { $version } is available.
+updates-status-failed = Update failed: { $detail }
+
 # Context: shows_update_banner
 updates-shows-update-banner-restart-to-update = Restart to update
 # Context: shows_update_banner

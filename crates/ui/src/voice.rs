@@ -9953,6 +9953,9 @@ mod tests {
 					|ui| view.voice_channel(ui, &mut state, channel, &mut Vec::new()),
 				);
 				video = output.shapes.iter().find_map(|shape| match &shape.shape {
+					egui::Shape::Mesh(mesh) if mesh.texture_id == texture.id() => {
+						Some(shape.shape.visual_bounding_rect())
+					}
 					egui::Shape::Rect(rect) => rect
 						.brush
 						.as_ref()

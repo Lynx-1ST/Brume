@@ -4540,7 +4540,7 @@ mod tests {
 					.await
 					.unwrap();
 				} else if overflow_batches == 2 {
-					for range in [1u64..=40, 41..=MAX_MEMBERS + 6] {
+					for range in [1..=40, 41..=MAX_MEMBERS + 6] {
 						let batch: Vec<String> = range.map(|id| id.to_string()).collect();
 						ws.send(Message::Text(
 							json!({"op":11,"d":{"user_ids":batch}}).to_string().into(),

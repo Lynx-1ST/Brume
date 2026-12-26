@@ -7,7 +7,6 @@ pub use raster::{Backend, MAX_EDGE, MIN_EDGE};
 
 use egui::{Context, Image, TextureHandle};
 use std::sync::OnceLock;
-
 const INDEX: &str = include_str!("../../../assets/twemoji/index.tsv");
 const VECTORS: &[u8] = include_bytes!("../../../assets/twemoji/vectors.bin");
 const VECTOR_COUNT: usize = 4009;
@@ -160,11 +159,11 @@ pub(crate) fn paint_name_slots(
 			let center = pos
 				+ placed.pos.to_vec2()
 				+ egui::vec2(glyph.pos.x + glyph.advance_width * 0.5, placed.size.y * 0.5);
-			if let Some(image) = image_cell(ui.ctx(), &text[range.clone()], *cell, size) {
-				image.paint_at(
-					ui,
-					egui::Rect::from_center_size(center, egui::Vec2::splat(size)),
-				);
+			let rect = egui::Rect::from_center_size(center, egui::Vec2::splat(size));
+			if ui.is_rect_visible(rect)
+				&& let Some(image) = image_cell(ui.ctx(), &text[range.clone()], *cell, size)
+			{
+				image.paint_at(ui, rect);
 			}
 		}
 	}
@@ -221,6 +220,7 @@ pub(crate) fn image(ctx: &Context, text: &str, size: f32) -> Option<Image<'stati
 	image_cell(ctx, text, lookup(text)?, size)
 }
 
+/// The art of one cell, for this pass only: a kept image may name a row released since.
 pub(crate) fn image_cell(
 	ctx: &Context,
 	text: &str,
@@ -254,14 +254,6 @@ pub(crate) fn prefetch_cell(ctx: &Context, cell: usize, size: f32) {
 	}
 }
 
-pub(crate) fn button(ctx: &Context, emoji: &str, text: String) -> egui::Button<'static> {
-	if let Some(image) = image(ctx, emoji, 18.0) {
-		egui::Button::image_and_text(image, text).image_tint_follows_text_color(false)
-	} else {
-		egui::Button::new(format!("{emoji} {text}"))
-	}
-}
-
 pub(crate) fn blank(ctx: &Context, size: f32) -> Image<'static> {
 	let id = egui::Id::unique("emoji-blank");
 	let texture = ctx.data(|data| data.get_temp::<TextureHandle>(id));
@@ -292,13 +284,12 @@ pub(crate) fn copy_markup_menu(response: &egui::Response, markup: &str) {
 	if !crate::interface_tweaks::on(&response.ctx, extensions::InterfaceTweak::CopyEmojiMarkup) {
 		return;
 	}
-	egui::Popup::context_menu(response).show(|ui| {
-		if ui
-			.button(crate::i18n::translate("emoji-copy-markup"))
-			.clicked()
+	crate::menu::show(egui::Popup::context_menu(response), |ui| {
+		if crate::menu::Item::key("emoji-copy-markup")
+			.icon(crate::icons::Icon::Copy)
+			.pick(ui)
 		{
 			ui.ctx().copy_text(markup.to_owned());
-			ui.close();
 		}
 	});
 }
@@ -443,4 +434,10 @@ pub(crate) fn install_rasteriser_for_tests(ctx: &Context, succeeds: bool) {
 #[cfg(test)]
 pub(crate) fn run_jobs(ctx: &Context) {
 	raster::run_jobs(ctx);
+}
+
+/// Number of painted emoji rasters queued in tests.
+#[cfg(test)]
+pub(crate) fn pending_rasters(ctx: &Context) -> usize {
+	raster::pending_rasters(ctx)
 }

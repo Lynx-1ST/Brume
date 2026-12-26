@@ -267,6 +267,7 @@ mod tests {
 			channels: vec![Channel {
 				user_limit: None,
 				bitrate: None,
+				topic: None,
 				slowmode: 0,
 				id: Id(10),
 				guild: None,
@@ -728,6 +729,7 @@ mod tests {
 		state.channels.push(Channel {
 			user_limit: None,
 			bitrate: None,
+			topic: None,
 			slowmode: 0,
 			id: channel,
 			guild: Some(Id(50)),

@@ -15,7 +15,28 @@ const HEADING: f32 = 30.0;
 const FOOTER: f32 = 26.0;
 const HELP: f32 = 44.0;
 const CHIP: f32 = 32.0;
-const NO_PERMISSION: &str = "You don't have permission to use this command in this channel.";
+pub(super) const NO_PERMISSION: &str =
+	"You don't have permission to use this command in this channel.";
+
+/// Keep the same raw refusal in the command form and State. Only the UI needs a label.
+fn command_error(error: &str) -> String {
+	let key = match error {
+		NO_PERMISSION => "slash-commands-permission-channel",
+		"Choose a conversation first" => "extension-error-choose-a-conversation-first",
+		"Application commands are unavailable in this conversation" => {
+			"slash-commands-unavailable-here"
+		}
+		"Finish the current application interaction first" => "slash-commands-finish-interaction",
+		"Refresh the application command list first" => "slash-commands-refresh-first",
+		"This command is no longer available" => "slash-commands-no-longer-available",
+		"You don't have permission to use this command here" => "slash-commands-permission-here",
+		"Enter a channel identifier" => "slash-commands-enter-channel-id",
+		"Choose an accessible channel of the requested type" => "slash-commands-accessible-channel",
+		"Application interaction could not be started" => "slash-commands-start-failed",
+		_ => return crate::i18n::translate_if_key(error),
+	};
+	crate::i18n::translate(key)
+}
 
 #[derive(Clone)]
 pub(super) struct Pick {
@@ -542,7 +563,9 @@ impl Menu {
 		// Discord parity: a bare "/" browses by application beside an icon rail; once the
 		// user types a name, one flat "commands matching" list with per-row icons takes over.
 		let flat = self.query.as_deref().is_some_and(|query| !query.is_empty());
-		let footer = self.error.is_some() || state.application_commands.error.is_some();
+		let footer = self.error.is_some()
+			|| state.application_commands.error.is_some()
+			|| state.application_commands.partial.is_some();
 		let footer_height = if footer { FOOTER } else { 0.0 };
 		// Application commands still loading lead the list as one group of placeholder rows.
 		let pending = state.application_commands.loading && self.filter != Filter::Builtins;
@@ -557,10 +580,13 @@ impl Menu {
 		let rows = self.items.len() + placeholders;
 		let height = if self.active.is_some() {
 			if self.autocomplete_open {
-				(HELP + (state.interactions.autocomplete.choices.len().min(6) as f32) * 28.0 + 8.0)
+				(HELP
+					+ footer_height
+					+ (state.interactions.autocomplete.choices.len().min(6) as f32) * 28.0
+					+ 8.0)
 					.clamp(HELP, 260.0)
 			} else {
-				HELP
+				HELP + footer_height
 			}
 		} else if flat {
 			(HEADING + (rows.clamp(1, 6) as f32) * ROW + 10.0 + footer_height).min(420.0)
@@ -602,23 +628,30 @@ impl Menu {
 					egui::StrokeKind::Inside,
 				);
 				if self.active.is_some() {
+					let help_height = HELP.min((rect.height() - footer_height).max(0.0));
 					let help_rect = egui::Rect::from_min_max(
 						rect.min,
-						egui::pos2(rect.right(), rect.top() + HELP),
+						egui::pos2(rect.right(), rect.top() + help_height),
 					);
-					let _ = help_rect;
 					let mut body = ui.new_child(
 						egui::UiBuilder::new()
-							.max_rect(rect.shrink2(egui::vec2(14.0, 0.0)))
+							.max_rect(help_rect.shrink2(egui::vec2(14.0, 0.0)))
 							.layout(egui::Layout::left_to_right(egui::Align::Center)),
 					);
-					body.set_clip_rect(rect.shrink(1.0));
+					body.set_clip_rect(help_rect.shrink(1.0));
 					body.spacing_mut().item_spacing.x = 8.0;
 					self.help(&mut body, state, channel);
-					if self.autocomplete_open {
+					if self.autocomplete_open && rect.height() <= HELP + footer_height + 8.0 {
+						// Too short to show choices: clear queued key actions so
+						// hidden choices cannot accept later without a keypress.
+						self.autocomplete_open = false;
+						self.autocomplete_accept = false;
+						self.autocomplete_move = 0;
+					}
+					if self.autocomplete_open && rect.height() > HELP + footer_height + 8.0 {
 						let list_rect = egui::Rect::from_min_max(
 							egui::pos2(rect.left() + 8.0, rect.top() + HELP),
-							rect.max - egui::vec2(8.0, 8.0),
+							rect.max - egui::vec2(8.0, 8.0 + footer_height),
 						);
 						let mut list = ui.new_child(egui::UiBuilder::new().max_rect(list_rect));
 						list.set_clip_rect(list_rect);
@@ -719,6 +752,9 @@ impl Menu {
 									Some((active.id, active.path.clone(), name, accepted));
 							}
 						}
+					}
+					if footer {
+						self.footer(ui, rect, state, channel);
 					}
 					return;
 				}
@@ -967,7 +1003,11 @@ impl Menu {
 		);
 		body.set_clip_rect(footer_rect);
 		body.spacing_mut().item_spacing.x = 8.0;
-		let Some(hint) = self.error.or(state.application_commands.error) else {
+		let Some(hint) = self
+			.error
+			.or(state.application_commands.error)
+			.or(state.application_commands.partial)
+		else {
 			return;
 		};
 		if !state.application_commands.loading
@@ -982,11 +1022,20 @@ impl Menu {
 		{
 			self.retry = true;
 		}
-		let hint = crate::i18n::translate_if_key(hint);
+		let mut hover = command_error(hint);
+		if let Some(partial) = state
+			.application_commands
+			.partial
+			.filter(|partial| *partial != hint)
+		{
+			hover.push('\n');
+			hover.push_str(&command_error(partial));
+		}
+		let hint = command_error(hint);
 		body.add(
 			egui::Label::new(egui::RichText::new(&hint).size(12.0).color(colors.danger)).truncate(),
 		)
-		.on_hover_text(hint);
+		.on_hover_text(hover);
 	}
 	/// The active application's icon replaces the attach button, as in the official client.
 	pub fn composer_badge(&self, ui: &mut egui::Ui, state: &State, avatars: &mut Avatars) -> bool {
@@ -1019,9 +1068,11 @@ impl Menu {
 		self.active.as_ref().is_some_and(|active| {
 			!state.interactions.busy()
 				&& state.interactions.modal.is_none()
-				&& state.application_commands_cover(channel)
-				&& !state.application_commands.loading
-				&& state.application_commands.error.is_none()
+				// Same gate as core's slash preparation (Enter): a partial guild
+				// catalog, an invalidated (`stale`) catalog, a failed one or an
+				// uncovered/loading catalog needs Refresh first, while a partial
+				// DM account-index fallback stays submittable.
+				&& state.slash_catalog_ready(channel)
 				&& state.application_commands.commands.iter().any(|command| {
 					command.id == active.id
 						&& state.can_use_application_command(channel, command)
@@ -1139,13 +1190,11 @@ impl Menu {
 					if !allowed {
 						ui.add(
 							egui::Label::new(
-								egui::RichText::new(crate::i18n::translate_if_key(
-									if command.is_some() {
-										NO_PERMISSION
-									} else {
-										"slash-commands-composer-command-unavailable-your-arguments-are-kept"
-									},
-								))
+								egui::RichText::new(command_error(if command.is_some() {
+									NO_PERMISSION
+								} else {
+									"slash-commands-composer-command-unavailable-your-arguments-are-kept"
+								}))
 								.color(colors.muted),
 							)
 							.truncate(),
@@ -1432,7 +1481,7 @@ impl Menu {
 			"slash-commands-argument-attachment-arguments-are-not-supported-yet",
 		);
 		let unavailable = crate::i18n::translate("slash-commands-unavailable-arguments-kept");
-		let error_text = error.map(crate::i18n::translate_if_key);
+		let error_text = error.map(command_error);
 		let (detail, color) = if let Some(problem) = problem.as_deref() {
 			(problem, colors.danger)
 		} else if let Some(error) = error_text.as_deref() {
@@ -2180,46 +2229,60 @@ fn argument(
 					.char_limit(22)
 					.desired_width((ui.available_width() - 25.0).max(24.0)),
 			);
-			ui.menu_button("▾", |ui| {
-				egui::ScrollArea::vertical()
-					.max_height(180.0)
-					.show(ui, |ui| {
-						if matches!(option.kind, 6 | 9) {
-							for user in mentions::known_users(state, channel) {
-								if ui.button(format!("@{}", user.name)).clicked() {
-									*value = user.id.to_string();
-									ui.close();
-								}
-							}
+			let choose = icons::button(
+				ui,
+				icons::Icon::ChevronDown,
+				22.0,
+				&crate::i18n::translate("slash-commands-argument-id-or-choose"),
+			);
+			crate::menu::dropdown_end(&choose, |ui| {
+				if matches!(option.kind, 6 | 9) {
+					for user in mentions::known_users(state, channel) {
+						if ui
+							.push_id(user.id, |ui| {
+								crate::menu::Item::new(format!("@{}", user.name)).pick(ui)
+							})
+							.inner
+						{
+							*value = user.id.to_string();
 						}
-						if matches!(option.kind, 8 | 9) {
-							for role in mentions::known_roles(state, channel) {
-								if ui.button(format!("@{}", role.name)).clicked() {
-									*value = role.id.to_string();
-									ui.close();
-								}
-							}
+					}
+				}
+				if matches!(option.kind, 8 | 9) {
+					for role in mentions::known_roles(state, channel) {
+						if ui
+							.push_id(role.id, |ui| {
+								crate::menu::Item::new(format!("@{}", role.name)).pick(ui)
+							})
+							.inner
+						{
+							*value = role.id.to_string();
 						}
-						if option.kind == 7 {
-							let guild = state.channel(channel).and_then(|channel| channel.guild);
-							for target in state
-								.channels
-								.iter()
-								.filter(|target| {
-									target.guild == guild
-										&& state.can_view(target.id)
-										&& (option.channel_types.is_empty()
-											|| option.channel_types.contains(&target.kind))
-								})
-								.take(256)
-							{
-								if ui.button(format!("#{}", target.name)).clicked() {
-									*value = target.id.to_string();
-									ui.close();
-								}
-							}
+					}
+				}
+				if option.kind == 7 {
+					let guild = state.channel(channel).and_then(|channel| channel.guild);
+					for target in state
+						.channels
+						.iter()
+						.filter(|target| {
+							target.guild == guild
+								&& state.can_view(target.id)
+								&& (option.channel_types.is_empty()
+									|| option.channel_types.contains(&target.kind))
+						})
+						.take(256)
+					{
+						if ui
+							.push_id(target.id, |ui| {
+								crate::menu::Item::new(format!("#{}", target.name)).pick(ui)
+							})
+							.inner
+						{
+							*value = target.id.to_string();
 						}
-					});
+					}
+				}
 			});
 			response
 		})
@@ -2746,8 +2809,9 @@ mod tests {
 			default_member_permissions: None,
 			permissions: Default::default(),
 			application_permissions: Default::default(),
+			from_channel: false,
 		};
-		state.apply_application_commands(channel, request, Ok(vec![app]));
+		state.apply_application_commands(channel, request, Ok((vec![app], None)));
 		state.drafts.insert(channel, "/user-info ".into());
 		let mut view = crate::MessagingUi::default();
 		view.slash_commands
@@ -2891,6 +2955,7 @@ mod tests {
 				default_member_permissions: None,
 				permissions: Default::default(),
 				application_permissions: Default::default(),
+				from_channel: false,
 			};
 		let mut state = test_support::demo_state();
 		let channel = state.selected.unwrap();
@@ -3103,6 +3168,7 @@ mod tests {
 				default_member_permissions: None,
 				permissions: Default::default(),
 				application_permissions: Default::default(),
+				from_channel: false,
 			};
 			let Some(Command::ApplicationCommands { request, .. }) =
 				state.request_application_commands(channel, true)
@@ -3114,7 +3180,7 @@ mod tests {
 			denied.application_id = Id(989);
 			denied.name = "restricted".into();
 			denied.permissions.user = Some(false);
-			state.apply_application_commands(channel, request, Ok(vec![app, denied]));
+			state.apply_application_commands(channel, request, Ok((vec![app, denied], None)));
 			state.drafts.insert(channel, "/".into());
 			for _ in 0..3 {
 				frame(&mut view, &mut state, None);
@@ -3142,6 +3208,16 @@ mod tests {
 			assert!(frame(&mut view, &mut state, Some((egui::Key::Enter, false))).is_empty());
 			assert_eq!(state.drafts[&channel], "/restricted");
 			assert_eq!(state.status, NO_PERMISSION);
+			let refusal = view.slash_commands.error.expect("denied command");
+			let previous = crate::i18n::current();
+			crate::i18n::set_current(crate::i18n::Language::Polish);
+			let translated = command_error(refusal);
+			crate::i18n::set_current(previous);
+			assert_eq!(
+				translated,
+				crate::i18n::Language::Polish.text("slash-commands-permission-channel")
+			);
+			assert_eq!(refusal, state.status);
 			assert!(!view.emoji_picker.is_open());
 			state.drafts.insert(channel, "/ask".into());
 			for _ in 0..3 {
@@ -3275,6 +3351,31 @@ mod tests {
 			view.slash_commands.focus_argument = true;
 			frame(&mut view, &mut state, None);
 			assert!(view.slash_commands.can_submit(&state, channel));
+			// A partial guild catalog is missing guild overrides, so Send must
+			// wait for Refresh (matching Enter/preparation); a DM partial has no
+			// guild overrides to miss and stays submittable. An invalidated
+			// (`stale`) catalog must be refreshed first everywhere.
+			state.application_commands.partial = Some("Connection failed");
+			assert!(
+				!view.slash_commands.can_submit(&state, channel),
+				"partial guild catalog must be refreshed before Send"
+			);
+			let (previous, scope) = (state.selected, state.application_commands.scope);
+			state.selected = Some(Id(22));
+			state.application_commands.scope = Some(Id(22));
+			assert!(
+				view.slash_commands.can_submit(&state, Id(22)),
+				"partial DM catalog stays submittable via Send"
+			);
+			state.selected = previous;
+			state.application_commands.scope = scope;
+			state.application_commands.partial = None;
+			state.application_commands.stale = true;
+			assert!(
+				!view.slash_commands.can_submit(&state, channel),
+				"invalidated catalog must be refreshed before Send"
+			);
+			state.application_commands.stale = false;
 			assert!(
 				matches!(
 					frame(&mut view, &mut state, Some((egui::Key::Enter, false))).as_slice(),

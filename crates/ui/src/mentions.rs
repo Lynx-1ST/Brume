@@ -98,6 +98,13 @@ pub(crate) fn user_mention_token(user: Id) -> String {
 }
 
 impl Candidate {
+	/// The same choice, even when a search result renames the person.
+	fn same(&self, other: &Self) -> bool {
+		match (self, other) {
+			(Candidate::User { user: a, .. }, Candidate::User { user: b, .. }) => a.id == b.id,
+			_ => self == other,
+		}
+	}
 	#[cfg(test)]
 	fn id(&self) -> Id {
 		match self {
@@ -185,15 +192,17 @@ pub(super) fn searched_members<'a>(
 	query: Option<&str>,
 ) -> &'a [model::Member] {
 	let search = &state.member_search[0];
-	if search.request.as_ref().is_some_and(|request| {
+	let Some(request) = search.request.as_ref().filter(|request| {
 		request.channel == channel
 			&& state.channel(channel).and_then(|channel| channel.guild) == Some(request.guild)
-			&& query.is_none_or(|query| request.query == query)
-	}) && state.can_view(channel)
-	{
-		&search.rows
-	} else {
-		&[]
+			&& state.can_view(channel)
+	}) else {
+		return &[];
+	};
+	match query {
+		None => &search.rows,
+		Some(query) if request.query == query => search.answer(),
+		Some(_) => &[],
 	}
 }
 
@@ -203,15 +212,14 @@ pub(super) fn known_users_with_search(
 	searched: &[model::Member],
 ) -> Vec<User> {
 	let mut users = Vec::new();
+	// Search results join behind the people already listed, in room kept free for them.
+	let room = 256usize.saturating_sub(searched.len());
 	let mut seen = std::collections::HashSet::new();
 	let mut add = |user: &User| {
-		if users.len() < 256 && seen.insert(user.id) {
+		if users.len() < room && seen.insert(user.id) {
 			users.push(user.clone());
 		}
 	};
-	for member in searched {
-		add(&member.user);
-	}
 	if let Some(owner) = &state.user {
 		add(owner);
 	}
@@ -230,6 +238,11 @@ pub(super) fn known_users_with_search(
 			for user in &message.mentions {
 				add(user);
 			}
+		}
+	}
+	for member in searched {
+		if users.len() < 256 && !users.iter().any(|user| user.id == member.user.id) {
+			users.push(member.user.clone());
 		}
 	}
 
@@ -758,6 +771,7 @@ impl Menu {
 			self.dismissed = false;
 			self.selected = 0;
 			self.follow = true;
+			self.candidates.clear();
 		}
 		self.channel = Some(channel);
 		self.generation = state.generation;
@@ -815,7 +829,7 @@ impl Menu {
 								let search = &state.member_search[0];
 								(search.request.as_ref().is_some_and(|r| {
 									r.channel == channel && r.query.to_lowercase() == query
-								}) && search.rows.iter().any(|m| m.user.id == user.id))
+								}) && search.answer().iter().any(|m| m.user.id == user.id))
 								.then_some(0)
 							});
 						r.map(|r| {
@@ -956,6 +970,13 @@ impl Menu {
 		} else {
 			SHORT_LIMIT
 		};
+		// Late results fill in around the highlighted row; it only moves on input.
+		if let Some(highlighted) = self.candidates.get(self.selected)
+			&& let Some(at) = ranked.iter().position(|(_, c)| c.same(highlighted))
+		{
+			let row = ranked.remove(at);
+			ranked.insert(self.selected.min(ranked.len()), row);
+		}
 		let candidates: Vec<Candidate> = ranked.into_iter().map(|(_, c)| c).take(limit).collect();
 		if candidates != self.candidates {
 			self.follow = true;
@@ -1905,6 +1926,7 @@ mod tests {
 				users: if slot == 0 { vec![] } else { vec![target.id] },
 				nonce: 1,
 				slot,
+				dispatch: None,
 			});
 			let mut updated = row.clone();
 			updated.nick = Some(String::new());
@@ -2005,6 +2027,7 @@ mod tests {
 			users: vec![],
 			nonce: 1,
 			slot: 0,
+			dispatch: None,
 		});
 		state.member_search[0].rows = (40000..40100).map(make_member).collect();
 		assert_eq!(known_users(&state, channel).len(), 256);
@@ -2038,6 +2061,115 @@ mod tests {
 		assert!(
 			matches!(&commands[..], [client_core::Command::UserAction { action: client_core::user_actions::Action::Block { user, blocked: true }, .. }] if *user == target)
 		);
+	}
+
+	#[test]
+	fn typed_mentions_open_at_once_and_keep_their_rows_until_the_server_answers() {
+		let member = |id, name: &str| model::Member {
+			user: user(id, name),
+			roles: vec![],
+			nick: None,
+			status: None,
+			custom_status: None,
+			status_emoji: None,
+			activities: vec![],
+			clients: Default::default(),
+		};
+		let typed: [fn(&str) -> egui::Event; 2] = [
+			|text| egui::Event::Text(text.into()),
+			// Wayland input methods deliver every typed character as a commit.
+			|text| egui::Event::Ime(egui::ImeEvent::Commit(text.into())),
+		];
+		for event in typed {
+			let mut state = test_support::demo_state();
+			state.gateway_connected = true;
+			let channel = state.selected.unwrap();
+			state.drafts.remove(&channel);
+			for id in [40001, 40002] {
+				let mut message = test_support::message(id, channel);
+				message.author = user(id, &format!("Alex{id}"));
+				state.timeline.insert(message, false, false).unwrap();
+			}
+			let ctx = egui::Context::default();
+			let mut view = crate::MessagingUi {
+				focus_switched_composer: true,
+				..Default::default()
+			};
+			let mut frame = |state: &mut State, time, events| {
+				let mut commands = vec![];
+				ctx.run_ui(
+					egui::RawInput {
+						time: Some(time),
+						events,
+						..Default::default()
+					},
+					|ui| view.composer(ui, state, channel, &ctx, &mut commands),
+				)
+				.drop_without_applying_deltas();
+				ctx.input_mut(|input| input.keys_down.clear());
+				let menu = &view.mention_menu;
+				let ids: Vec<_> = menu.candidates.iter().map(|c| c.id().0).collect();
+				let search = commands.into_iter().find_map(|command| match command {
+					client_core::Command::MemberSearch(request) => Some(request),
+					_ => None,
+				});
+				(ids, menu.selected, search)
+			};
+			let reply = |state: &mut State, request, rows| {
+				state.apply(client_core::Envelope {
+					generation: state.generation,
+					event: client_core::Event::MemberSearch {
+						request,
+						result: Ok(rows),
+					},
+				});
+			};
+			frame(&mut state, 0.0, vec![]);
+			let (rows, _, search) = frame(&mut state, 1.0, vec![event("@")]);
+			assert!(rows.contains(&40002), "local people need no later frame");
+			assert!(search.is_none() && state.member_search[0].request.is_none());
+
+			assert_eq!(
+				frame(&mut state, 1.1, vec![event("al")]).0[..2],
+				[40002, 40001]
+			);
+			let down = egui::Event::Key {
+				key: egui::Key::ArrowDown,
+				physical_key: None,
+				pressed: true,
+				repeat: false,
+				modifiers: egui::Modifiers::NONE,
+			};
+			let (rows, selected, search) = frame(&mut state, 1.5, vec![down]);
+			assert_eq!((rows[1], selected), (40001, 1));
+			// Only the server knows Alexa, and it has a newer nickname for the highlighted person.
+			let mut renamed = member(40001, "Alex40001");
+			renamed.nick = Some("Allie".into());
+			let mut answer: Vec<_> = (50000..50005).map(|id| member(id, "Alexa")).collect();
+			answer.push(renamed);
+			reply(&mut state, search.unwrap(), answer);
+			let mut message = test_support::message(60000, channel);
+			message.author = user(50000, "Alexa");
+			state.timeline.insert(message, false, false).unwrap();
+			let (rows, selected, _) = frame(&mut state, 1.6, vec![]);
+			assert_eq!(rows[0], 50000);
+			assert_eq!(
+				(rows[1], selected),
+				(40001, 1),
+				"a late reply moved the highlight"
+			);
+
+			// Narrowing the query keeps server-only people while the next search is pending.
+			assert!(
+				frame(&mut state, 1.7, vec![event("exa")])
+					.0
+					.contains(&50004)
+			);
+			let (rows, _, search) = frame(&mut state, 2.1, vec![]);
+			assert!(rows.contains(&50004));
+			reply(&mut state, search.unwrap(), vec![]);
+			assert!(!frame(&mut state, 2.2, vec![]).0.contains(&50004));
+		}
 	}
 
 	#[test]
@@ -2168,6 +2300,7 @@ mod tests {
 			state.channels.push(model::Channel {
 				user_limit: None,
 				bitrate: None,
+				topic: None,
 				slowmode: 0,
 				last_message: None,
 				id: Id(1),
@@ -2473,6 +2606,7 @@ mod tests {
 		Channel {
 			user_limit: None,
 			bitrate: None,
+			topic: None,
 			slowmode: 0,
 			id: Id(id),
 			guild,

@@ -556,6 +556,11 @@ pub(super) fn run_jobs(ctx: &Context) {
 }
 
 #[cfg(test)]
+pub(super) fn pending_rasters(ctx: &Context) -> usize {
+	service(ctx).map_or(0, |service| service.shared.lock().queues.now.len())
+}
+
+#[cfg(test)]
 mod tests {
 	use super::*;
 

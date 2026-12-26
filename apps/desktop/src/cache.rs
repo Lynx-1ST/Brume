@@ -1041,6 +1041,7 @@ mod tests {
 			pinned: vec![Id(20)],
 			collapsed_categories: vec![Id(21)],
 			last_channels: vec![(Id(22), Id(23))],
+			last_open: Some((None, Id(24))),
 		};
 		store
 			.as_ref()
@@ -1235,6 +1236,7 @@ mod tests {
 				show_members: false,
 				show_members_dms: false,
 				compact_messages: false,
+				show_avatars_in_compact: false,
 				double_click_reaction_enabled: false,
 				double_click_reaction: 0,
 				animate_gifs: false,
@@ -1377,6 +1379,7 @@ mod tests {
 			channels: vec![model::Channel {
 				user_limit: None,
 				bitrate: None,
+				topic: None,
 				slowmode: 0,
 				id: channel,
 				guild: None,

@@ -103,10 +103,11 @@ impl eframe::App for Preview {
 					channel,
 					guild,
 					request,
+					..
 				} => client_core::Event::ApplicationCommands {
 					channel,
 					request,
-					result: Ok(slash_demo::catalog(guild)),
+					result: Ok((slash_demo::catalog(guild), None)),
 				},
 				client_core::Command::Interaction(request) => {
 					slash_demo::respond(&mut self.state, request);
@@ -1502,6 +1503,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 				state.channels.push(model::Channel {
 					user_limit: None,
 					bitrate: None,
+					topic: None,
 					slowmode: 0,
 					id: model::Id(38),
 					guild: Some(model::Id(10)),

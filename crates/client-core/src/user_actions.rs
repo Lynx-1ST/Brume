@@ -627,9 +627,9 @@ impl State {
 				.channel(channel)
 				.is_some_and(|channel| self.stranger_message_request(channel))
 	}
-	/// Accepts or ignores a pending message request. Ignoring removes the conversation.
+	/// Accepts or ignores a pending or spam-folder request. Ignoring removes the conversation.
 	pub fn resolve_message_request(&mut self, channel: Id, accept: bool) -> Option<Command> {
-		if !self.message_request(channel) {
+		if !self.message_request(channel) && !self.spam_direct(channel) {
 			return None;
 		}
 		self.request_user_action(Action::MessageRequest { channel, accept })
@@ -686,6 +686,7 @@ impl State {
 		} else {
 			self.user_actions.spam_directs.remove(&channel);
 		}
+		self.user_actions.bump_view();
 		Ok(())
 	}
 	pub fn friend_requests_known(&self) -> bool {
@@ -2013,6 +2014,7 @@ impl State {
 						Action::Mute { channel, muted } => self.confirm_dm_muted(channel, muted)?,
 						Action::MessageRequest { channel, accept } => {
 							self.set_message_request(channel, false)?;
+							self.set_spam_direct(channel, false)?;
 							if !accept {
 								self.remove_channels(&std::collections::BTreeSet::from([channel]));
 								if self.selected == Some(channel) {
@@ -3123,6 +3125,7 @@ mod tests {
 			channels: vec![model::Channel {
 				user_limit: None,
 				bitrate: None,
+				topic: None,
 				slowmode: 0,
 				id: Id(10),
 				guild: None,
